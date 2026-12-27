@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-base: 244 245 247;
+    --bg-surface: 255 255 255;
+    --bg-elevated: 241 245 249;
+    --border-line: #e5e7eb;
+    --border-strong: #cbd5e1;
+    --text-primary: 24 24 27;
+    --text-secondary: 63 63 70;
+    --text-muted: 100 116 139;
+    --accent: 2 132 199;
+    --accent-hover: 3 105 161;
+    --gold: 202 138 4;
+    --silver: 100 116 139;
+    --bronze: 180 83 9;
+    --win: 5 150 105;
+    --draw: 217 119 6;
+    --loss: 220 38 38;
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-base: 44 47 51;
+    --bg-surface: 35 38 42;
+    --bg-elevated: 53 56 63;
+    --border-line: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text-primary: 243 244 246;
+    --text-secondary: 209 213 219;
+    --text-muted: 156 163 175;
+    --accent: 56 189 248;
+    --accent-hover: 14 165 233;
+    --gold: 234 179 8;
+    --silver: 203 213 225;
+    --bronze: 217 119 6;
+    --win: 52 211 153;
+    --draw: 251 191 36;
+    --loss: 248 113 113;
+    --scrollbar-thumb: #4b5058;
+    --scrollbar-thumb-hover: #5e646e;
+    color-scheme: dark;
+  }
+
+  html {
+    background-color: rgb(var(--bg-base));
+    color: rgb(var(--text-primary));
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: rgb(var(--bg-base));
+    color: rgb(var(--text-primary));
+  }
+
+  select option {
+    background-color: rgb(var(--bg-surface));
+    color: rgb(var(--text-primary));
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
+  }
+
+  .dark input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .mahado-card {
+    @apply rounded-lg border bg-surface;
+    border-color: var(--border-line);
+  }
+
+  .mahado-input {
+    @apply w-full rounded-lg border bg-surface px-3 py-2 text-sm text-ink placeholder-muted/70 outline-none transition-colors duration-150 focus:border-accent;
+    border-color: var(--border-line);
+  }
+
+  .mahado-label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted;
+  }
+
+  .mahado-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .mahado-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50;
+    border-color: var(--border-line);
+  }
+
+  .mahado-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-loss/30 bg-loss/10 px-3 py-2 text-sm font-medium text-loss transition-colors duration-150 hover:bg-loss/20 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .mahado-segment {
+    @apply inline-flex rounded-lg border bg-base p-0.5 text-xs;
+    border-color: var(--border-line);
+  }
+
+  .mahado-segment-item {
+    @apply rounded-md px-3 py-1 font-medium text-muted transition-colors duration-150 hover:text-ink;
+  }
+
+  .mahado-segment-item-active {
+    @apply bg-surface text-ink shadow-sm hover:text-ink;
+  }
+
+  .dark .mahado-segment-item-active {
+    @apply bg-elevated shadow-none;
+  }
+
+  .mahado-display-title {
+    @apply font-display text-3xl font-bold uppercase leading-none tracking-wide text-ink sm:text-4xl;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border: 3px solid rgb(var(--bg-base));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}

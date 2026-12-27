@@ -1,0 +1,50 @@
+{
+  "kind": "collectionType",
+  "collectionName": "round_scores",
+  "info": {
+    "singularName": "round-score",
+    "pluralName": "round-scores",
+    "displayName": "Round Score",
+    "description": "Điểm từng round của người chơi trong một giải đấu"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "round_number": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    "points": {
+      "type": "decimal",
+      "required": true,
+      "default": 0
+    },
+    "result": {
+      "type": "enumeration",
+      "enum": ["win", "draw", "loss", "bye"],
+      "default": "loss",
+      "required": true
+    },
+    "opponent_name": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament",
+      "inversedBy": "round_scores"
+    },
+    "player": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::player.player",
+      "inversedBy": "round_scores"
+    }
+  }
+}

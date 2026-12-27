@@ -1,0 +1,75 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournaments",
+  "info": {
+    "singularName": "tournament",
+    "pluralName": "tournaments",
+    "displayName": "Tournament",
+    "description": "Giải đấu thuộc một mùa giải"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "minLength": 2
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "challonge_url": {
+      "type": "string"
+    },
+    "challonge_slug": {
+      "type": "string"
+    },
+    "start_date": {
+      "type": "datetime",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["upcoming", "ongoing", "completed"],
+      "default": "upcoming",
+      "required": true
+    },
+    "tier": {
+      "type": "enumeration",
+      "enum": ["weekly", "monthly", "major", "fun"],
+      "default": "weekly"
+    },
+    "total_rounds": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "scoring_rule": {
+      "type": "json",
+      "default": {
+        "win": 1,
+        "draw": 0.5,
+        "loss": 0,
+        "bye": 1,
+        "top4_bonus": 0,
+        "top8_bonus": 0
+      }
+    },
+    "season": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::season.season",
+      "inversedBy": "tournaments"
+    },
+    "round_scores": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::round-score.round-score",
+      "mappedBy": "tournament"
+    }
+  }
+}
