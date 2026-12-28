@@ -43,6 +43,60 @@ export const TOURNAMENT_TIERS: TierMeta[] = [
   },
 ];
 
+export type SidebarTierKey = 'weekly' | 'monthly' | 'special';
+
+export interface SidebarTierGroupMeta {
+  key: SidebarTierKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+  tiers: TournamentTier[];
+}
+
+export const SIDEBAR_TIER_GROUPS: SidebarTierGroupMeta[] = [
+  {
+    key: 'weekly',
+    label: 'Weekly / Local',
+    shortLabel: 'Weekly / Local',
+    description: 'Giải đấu cộng đồng hàng tuần',
+    tiers: ['weekly'],
+  },
+  {
+    key: 'monthly',
+    label: 'Monthly Cup',
+    shortLabel: 'Monthly Cup',
+    description: 'Giải đấu định kỳ hàng tháng có bonus cao',
+    tiers: ['monthly'],
+  },
+  {
+    key: 'special',
+    label: 'Championship / Special',
+    shortLabel: 'Championship',
+    description: 'Giải vô địch mùa và sự kiện đặc biệt',
+    tiers: ['major', 'fun'],
+  },
+];
+
+export function tierToGroupKey(tier?: string | null): SidebarTierKey {
+  if (tier === 'special') return 'special';
+  const normalized = normalizeTier(tier);
+  if (normalized === 'monthly') return 'monthly';
+  if (normalized === 'major' || normalized === 'fun') return 'special';
+  return 'weekly';
+}
+
+export function matchesTierFilter(
+  tournamentTier: string | null | undefined,
+  filter: string | undefined
+): boolean {
+  if (!filter) return true;
+  if (filter === 'special') {
+    const t = normalizeTier(tournamentTier);
+    return t === 'major' || t === 'fun';
+  }
+  return normalizeTier(tournamentTier) === filter;
+}
+
 export function normalizeTier(tier?: string | null): TournamentTier {
   if (tier === 'weekly' || tier === 'monthly' || tier === 'major' || tier === 'fun') {
     return tier;
@@ -51,6 +105,7 @@ export function normalizeTier(tier?: string | null): TournamentTier {
 }
 
 export function tierLabel(tier?: string | null): string {
+  if (tier === 'special') return 'Championship / Special';
   const normalized = normalizeTier(tier);
   return TOURNAMENT_TIERS.find((t) => t.value === normalized)?.label || 'Weekly / Local';
 }
@@ -62,20 +117,34 @@ export function tierShortLabel(tier?: string | null): string {
 
 export function computeTournamentSummary(tournament: Tournament): {
   playersCount: number;
+  maxRoundRecorded: number;
+  totalPointsAwarded: number;
   winnerName: string | null;
   winnerId: string | null;
 } {
   const scores = tournament.round_scores || [];
   if (scores.length === 0) {
-    return { playersCount: 0, winnerName: null, winnerId: null };
+    return {
+      playersCount: 0,
+      maxRoundRecorded: 0,
+      totalPointsAwarded: 0,
+      winnerName: null,
+      winnerId: null,
+    };
   }
 
   const byPlayer = new Map<
     string,
     { id: string; name: string; points: number; wins: number }
   >();
+  let maxRoundRecorded = 0;
+  let totalPointsAwarded = 0;
 
   for (const s of scores) {
+    if ((s.round_number || 0) > maxRoundRecorded) {
+      maxRoundRecorded = s.round_number || 0;
+    }
+    totalPointsAwarded += Number(s.points || 0);
     const pid = s.player?.documentId;
     if (!pid || !s.player?.name) continue;
     if (!byPlayer.has(pid)) {
@@ -96,6 +165,8 @@ export function computeTournamentSummary(tournament: Tournament): {
 
   return {
     playersCount: byPlayer.size,
+    maxRoundRecorded,
+    totalPointsAwarded: Math.round(totalPointsAwarded * 100) / 100,
     winnerName: winner?.name || null,
     winnerId: winner?.id || null,
   };
@@ -146,6 +217,16 @@ export function formatPoints(value?: number | null): string {
   if (value === undefined || value === null || Number.isNaN(Number(value))) return '0';
   const num = Number(value);
   return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+}
+
+export function formatScoreFixed(value?: number | null): string {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) return '0.0';
+  const num = Number(value);
+  const rounded = Math.round(num * 100) / 100;
+  if (Number.isInteger(rounded) || Math.round(rounded * 10) === rounded * 10) {
+    return rounded.toFixed(1);
+  }
+  return rounded.toFixed(2).replace(/0+$/, '');
 }
 
 export function getInitials(name?: string | null): string {
@@ -199,4 +280,15 @@ export function defaultPointsForResult(
     ...(rule || {}),
   };
   return Number(merged[result] ?? 0);
+}
+
+export function getDistinctNickname(
+  name?: string | null,
+  nickname?: string | null
+): string | null {
+  const trimmedNick = (nickname ?? '').trim();
+  if (!trimmedNick) return null;
+  const trimmedName = (name ?? '').trim();
+  if (trimmedNick.toLowerCase() === trimmedName.toLowerCase()) return null;
+  return trimmedNick;
 }

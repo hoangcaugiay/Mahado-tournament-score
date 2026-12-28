@@ -9,5 +9,14 @@ export default {
         middlewares: [],
       },
     },
+    {
+      method: 'GET',
+      path: '/sync-version',
+      handler: 'api::leaderboard.leaderboard.syncVersion',
+      config: {
+        policies: [],
+        middlewares: [],
+      },
+    },
   ],
 };

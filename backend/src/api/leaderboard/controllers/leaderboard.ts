@@ -78,11 +78,11 @@ export default {
         },
         populate: {
           player: {
-            populate: {
-              avatar: true,
-            },
+            fields: ['id', 'documentId', 'name', 'nickname', 'challonge_username'],
           },
-          tournament: true,
+          tournament: {
+            fields: ['documentId'],
+          },
         },
         limit: 10000,
       });
@@ -95,6 +95,7 @@ export default {
     const ongoingTournaments = tournaments.filter(
       (t: any) => t.status === 'ongoing'
     ).length;
+    const validMatchesCount = scores.filter((s: any) => Boolean(s.player?.documentId)).length;
 
     return {
       season: {
@@ -112,9 +113,38 @@ export default {
         total_tournaments: tournaments.length,
         completed_tournaments: completedTournaments,
         ongoing_tournaments: ongoingTournaments,
-        total_matches: scores.length,
+        total_matches: validMatchesCount,
       },
       leaderboard,
+    };
+  },
+
+  async syncVersion() {
+    const models = [
+      'api::season.season',
+      'api::tournament.tournament',
+      'api::round-score.round-score',
+      'api::player.player',
+    ];
+
+    const parts = await Promise.all(
+      models.map(async (uid) => {
+        const [latest, total] = await Promise.all([
+          strapi.documents(uid as any).findMany({
+            fields: ['updatedAt'] as any,
+            sort: ['updatedAt:desc'] as any,
+            limit: 1,
+          }),
+          strapi.documents(uid as any).count({}),
+        ]);
+        const ts = latest?.[0]?.updatedAt || '0';
+        return `${uid.split('.').pop()}:${total}:${ts}`;
+      })
+    );
+
+    return {
+      version: parts.join('|'),
+      checkedAt: new Date().toISOString(),
     };
   },
 };

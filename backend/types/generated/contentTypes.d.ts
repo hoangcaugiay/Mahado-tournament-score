@@ -519,6 +519,11 @@ export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::users-permissions.user'
+    > &
+      Schema.Attribute.Private;
   };
 }
 
@@ -600,8 +605,8 @@ export interface ApiSeasonSeason extends Struct.CollectionTypeSchema {
         minLength: 2;
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
-    start_date: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    slug: Schema.Attribute.UID<'name'>;
+    start_date: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<['upcoming', 'active', 'ended']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'upcoming'>;
@@ -658,8 +663,8 @@ export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
         win: 1;
       }>;
     season: Schema.Attribute.Relation<'manyToOne', 'api::season.season'>;
-    slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
-    start_date: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    slug: Schema.Attribute.UID<'name'>;
+    start_date: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<['upcoming', 'ongoing', 'completed']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'upcoming'>;

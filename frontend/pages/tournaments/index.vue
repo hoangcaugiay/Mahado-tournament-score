@@ -1,269 +1,194 @@
 <template>
-  <div class="flex flex-col gap-7 lg:flex-row lg:items-start lg:gap-10">
-    <SidebarNav
-      :seasons="seasonsStore.seasons"
-      :season-id="filterSeasonId"
-      :tournaments="allSeasonTournaments"
-      allow-all-seasons
-      @update:season-id="handleSeasonChange"
+  <div class="space-y-6">
+    <!-- Header -->
+    <header class="space-y-1.5">
+      <h1 class="mahado-display-title">
+        {{ activeGroupMeta ? activeGroupMeta.label : 'Danh sách giải đấu' }}
+      </h1>
+      <p class="text-xs font-medium uppercase tracking-wider text-muted">
+        {{ currentSeasonName }} · Tổng cộng {{ allSeasonTournaments.length }} giải đấu thuộc mùa này
+      </p>
+    </header>
+
+    <!-- API Error full-screen state when no data is cached -->
+    <ApiErrorState
+      v-if="errorMsg && allSeasonTournaments.length === 0"
+      :message="errorMsg"
+      :retrying="fetching"
+      @retry="loadTournaments(true)"
     />
 
-    <div class="min-w-0 flex-1 space-y-6">
-      <!-- Editorial header -->
-      <header class="space-y-4">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div class="space-y-2">
-            <div class="font-display text-xs font-bold uppercase tracking-[0.16em] text-accent">
-              {{ activeTierMeta ? `Ngạch · ${activeTierMeta.shortLabel}` : '02 · Hệ thống giải đấu' }}
-            </div>
-            <h1 class="mahado-display-title">
-              {{ activeTierMeta ? activeTierMeta.label : 'Giải đấu' }}
-            </h1>
-            <p class="text-sm text-muted">
-              {{
-                activeTierMeta
-                  ? activeTierMeta.description
-                  : 'Danh sách giải đấu được phân nhóm theo từng ngạch trong mùa.'
-              }}
-            </p>
-          </div>
-
-          <div class="mahado-segment self-start sm:self-auto">
-            <button
-              v-for="tab in statusTabs"
-              :key="tab.value"
-              type="button"
-              class="mahado-segment-item"
-              :class="{ 'mahado-segment-item-active': filterStatus === tab.value }"
-              @click="filterStatus = tab.value"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
+    <!-- Filter Tabs + Search + List -->
+    <template v-else>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="inline-flex flex-wrap gap-1 self-start rounded-lg border border-line bg-surface p-1">
+          <button
+            v-for="tab in statusTabs"
+            :key="tab.value"
+            type="button"
+            class="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+            :class="
+              filterStatus === tab.value
+                ? 'border-accent/60 bg-accent/15 text-accent'
+                : 'border-transparent text-muted hover:text-ink'
+            "
+            @click="filterStatus = tab.value"
+          >
+            {{ tab.label }}
+          </button>
         </div>
 
-        <dl class="flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-line py-3 text-sm">
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Tổng giải</dt>
-            <dd class="font-display text-lg font-bold leading-none tabular-nums text-ink">
-              {{ filteredTournaments.length }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Đang diễn ra</dt>
-            <dd class="font-display text-lg font-bold leading-none tabular-nums text-win">
-              {{ ongoingCount }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Đã kết thúc</dt>
-            <dd class="font-display text-lg font-bold leading-none tabular-nums text-muted">
-              {{ completedCount }}
-            </dd>
-          </div>
-        </dl>
-      </header>
+        <div class="relative w-full sm:w-64">
+          <Search
+            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+          />
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Tìm kiếm giải đấu..."
+            class="mahado-input pl-9"
+          />
+        </div>
+      </div>
 
-      <!-- Error -->
       <div
         v-if="errorMsg"
-        class="rounded-lg border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss"
+        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss"
       >
-        {{ errorMsg }}
+        <span>{{ errorMsg }}</span>
+        <button type="button" class="shrink-0 text-xs font-semibold underline" @click="loadTournaments(true)">
+          Thử lại
+        </button>
       </div>
 
-      <!-- Loading -->
-      <div v-if="loading" class="mahado-card divide-y divide-line overflow-hidden">
-        <div v-for="i in 4" :key="i" class="flex items-center justify-between gap-4 px-4 py-4">
-          <div class="space-y-2 flex-1">
-            <div class="h-4 w-56 animate-pulse rounded bg-elevated"></div>
-            <div class="h-3 w-40 animate-pulse rounded bg-elevated"></div>
-          </div>
-          <div class="h-5 w-20 animate-pulse rounded bg-elevated"></div>
+      <!-- Loading (only when no cache yet) -->
+      <div v-if="loading" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div v-for="i in 4" :key="i" class="mahado-card space-y-3 p-5">
+          <div class="h-4 w-48 animate-pulse rounded bg-elevated"></div>
+          <div class="h-12 animate-pulse rounded-lg bg-elevated"></div>
+          <div class="h-3 w-32 animate-pulse rounded bg-elevated"></div>
         </div>
       </div>
 
-      <!-- Empty -->
-      <div v-else-if="filteredTournaments.length === 0" class="mahado-card px-4 py-14 text-center">
-        <p class="text-sm font-medium text-ink">Chưa có giải đấu nào khớp bộ lọc</p>
-        <p class="mt-1 text-xs text-muted">
-          Chọn ngạch giải hoặc mùa giải khác từ mục lục bên trái.
-        </p>
-      </div>
+    <!-- Empty -->
+    <div v-else-if="filteredTournaments.length === 0" class="mahado-card px-5 py-14 text-center">
+      <p class="text-sm font-medium text-ink">Chưa có giải đấu nào khớp bộ lọc</p>
+      <p class="mt-1 text-xs text-muted">
+        Thử chọn ngạch giải hoặc mùa giải khác từ mục lục bên trái.
+      </p>
+    </div>
 
-      <!-- Grouped by tier when viewing "All" -->
-      <div v-else-if="!activeTier" class="space-y-8">
-        <section v-for="group in groupedTournaments" :key="group.tier.value" class="space-y-3">
-          <div class="flex items-baseline justify-between gap-3 border-b border-line pb-2">
-            <h2 class="font-display text-xl font-bold uppercase tracking-wide text-ink">
-              <span class="mr-2 text-accent tabular-nums">{{ group.index }}</span>
-              <span class="mr-2 text-muted">·</span>
-              {{ group.tier.label }}
-            </h2>
-            <span class="text-xs font-medium tabular-nums text-muted">
-              {{ group.items.length }} giải
-            </span>
-          </div>
+    <!-- Grouped by tier when viewing "02 Tất cả giải đấu" -->
+    <div v-else-if="!activeTierFilter" class="space-y-7">
+      <section v-for="group in groupedTournaments" :key="group.meta.key" class="space-y-3">
+        <h2 class="font-display text-base font-bold uppercase tracking-wider text-ink-soft">
+          <span class="tabular-nums">{{ group.index }}</span>
+          <span class="mx-1.5 text-muted">·</span>
+          {{ group.meta.label }}
+        </h2>
 
-          <div class="mahado-card divide-y divide-line overflow-hidden">
-            <NuxtLink
-              v-for="t in group.items"
-              :key="t.documentId"
-              :to="tournamentLink(t.documentId)"
-              class="group flex flex-col gap-3 px-4 py-4 transition-colors duration-150 hover:bg-elevated/60 sm:flex-row sm:items-center sm:gap-5"
-            >
-              <div class="shrink-0 text-xs font-medium tabular-nums text-muted sm:w-28">
-                <div>{{ formatDate(t.start_date) }}</div>
-                <div v-if="t.season" class="mt-0.5 truncate text-[11px] opacity-80">
-                  {{ t.season.name }}
-                </div>
-              </div>
-
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-semibold text-ink transition-colors group-hover:text-accent">
-                    {{ t.name }}
-                  </span>
-                </div>
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-                  <span class="inline-flex items-center gap-1 tabular-nums">
-                    <Users class="h-3.5 w-3.5" />
-                    {{ getSummary(t).playersCount }} người chơi
-                  </span>
-                  <span class="inline-flex items-center gap-1 tabular-nums">
-                    <Layers class="h-3.5 w-3.5" />
-                    {{ t.total_rounds || 0 }} round
-                  </span>
-                  <span
-                    v-if="getSummary(t).winnerName"
-                    class="inline-flex items-center gap-1 font-medium text-gold"
-                  >
-                    <Trophy class="h-3.5 w-3.5" />
-                    {{ getSummary(t).winnerName }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="flex shrink-0 items-center gap-3">
-                <StatusBadge :status="t.status" />
-                <ChevronRight
-                  class="hidden h-4 w-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent sm:block"
-                />
-              </div>
-            </NuxtLink>
-          </div>
-        </section>
-      </div>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <TournamentRowCard
+            v-for="t in group.items"
+            :key="t.documentId"
+            :tournament="t"
+            :to="tournamentLink(t.documentId)"
+          />
+        </div>
+      </section>
+    </div>
 
       <!-- Flat list when a specific tier is selected -->
-      <div v-else class="mahado-card divide-y divide-line overflow-hidden">
-        <NuxtLink
+      <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TournamentRowCard
           v-for="t in filteredTournaments"
           :key="t.documentId"
-          :to="tournamentLink(t.documentId, activeTier)"
-          class="group flex flex-col gap-3 px-4 py-4 transition-colors duration-150 hover:bg-elevated/60 sm:flex-row sm:items-center sm:gap-5"
-        >
-          <div class="shrink-0 text-xs font-medium tabular-nums text-muted sm:w-28">
-            <div>{{ formatDate(t.start_date) }}</div>
-            <div v-if="t.season" class="mt-0.5 truncate text-[11px] opacity-80">
-              {{ t.season.name }}
-            </div>
-          </div>
-
-          <div class="min-w-0 flex-1 space-y-1">
-            <div class="font-semibold text-ink transition-colors group-hover:text-accent">
-              {{ t.name }}
-            </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-              <span class="inline-flex items-center gap-1 tabular-nums">
-                <Users class="h-3.5 w-3.5" />
-                {{ getSummary(t).playersCount }} người chơi
-              </span>
-              <span class="inline-flex items-center gap-1 tabular-nums">
-                <Layers class="h-3.5 w-3.5" />
-                {{ t.total_rounds || 0 }} round
-              </span>
-              <span
-                v-if="getSummary(t).winnerName"
-                class="inline-flex items-center gap-1 font-medium text-gold"
-              >
-                <Trophy class="h-3.5 w-3.5" />
-                {{ getSummary(t).winnerName }}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-3">
-            <StatusBadge :status="t.status" />
-            <ChevronRight
-              class="hidden h-4 w-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent sm:block"
-            />
-          </div>
-        </NuxtLink>
+          :tournament="t"
+          :to="tournamentLink(t.documentId, activeTierFilter)"
+        />
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ChevronRight, Layers, Trophy, Users } from 'lucide-vue-next';
+import { Search } from 'lucide-vue-next';
 import { useSeasonsStore } from '~/stores/seasons';
+import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
-import type { Tournament, TournamentStatus, TournamentTier } from '~/types';
+import type { Tournament, TournamentStatus } from '~/types';
 import {
-  computeTournamentSummary,
-  formatDate,
-  normalizeTier,
-  TOURNAMENT_TIERS,
+  matchesTierFilter,
+  SIDEBAR_TIER_GROUPS,
+  tierToGroupKey,
 } from '~/utils/format';
 
 const route = useRoute();
-const api = useApi();
 const seasonsStore = useSeasonsStore();
+const dataStore = useTournamentDataStore();
 
-const filterSeasonId = ref('');
 const filterStatus = ref<TournamentStatus | ''>('');
-const allSeasonTournaments = ref<Tournament[]>([]);
-const loading = ref(true);
+const searchQuery = ref('');
+const fetching = ref(false);
 const errorMsg = ref('');
 
 const statusTabs: Array<{ label: string; value: TournamentStatus | '' }> = [
   { label: 'Tất cả', value: '' },
   { label: 'Đang diễn ra', value: 'ongoing' },
-  { label: 'Sắp diễn ra', value: 'upcoming' },
   { label: 'Đã kết thúc', value: 'completed' },
+  { label: 'Sắp diễn ra', value: 'upcoming' },
 ];
 
-const activeTier = computed<TournamentTier | ''>(() => {
+const activeSeasonId = computed(() => seasonsStore.selectedSeasonId || undefined);
+
+const allSeasonTournaments = computed(
+  () => dataStore.getCachedTournaments(activeSeasonId.value) || []
+);
+
+const loading = computed(
+  () => fetching.value && dataStore.getCachedTournaments(activeSeasonId.value) === null
+);
+
+const activeTierFilter = computed(() => {
   const q = typeof route.query.tier === 'string' ? route.query.tier : '';
-  if (q === 'weekly' || q === 'monthly' || q === 'major' || q === 'fun') return q;
+  if (q === 'weekly' || q === 'monthly' || q === 'special' || q === 'major' || q === 'fun') {
+    return q;
+  }
   return '';
 });
 
-const activeTierMeta = computed(() =>
-  activeTier.value ? TOURNAMENT_TIERS.find((t) => t.value === activeTier.value) || null : null
-);
+const activeGroupMeta = computed(() => {
+  if (!activeTierFilter.value) return null;
+  if (activeTierFilter.value === 'major' || activeTierFilter.value === 'fun') {
+    return SIDEBAR_TIER_GROUPS.find((g) => g.key === 'special') || null;
+  }
+  return SIDEBAR_TIER_GROUPS.find((g) => g.key === activeTierFilter.value) || null;
+});
 
-const filteredTournaments = computed(() =>
-  allSeasonTournaments.value.filter((t) => {
-    if (activeTier.value && normalizeTier(t.tier) !== activeTier.value) return false;
+const currentSeasonName = computed(() => {
+  if (!activeSeasonId.value) return 'Tất cả mùa giải';
+  return (
+    seasonsStore.seasons.find((s) => s.documentId === activeSeasonId.value)?.name ||
+    'Mùa giải hiện tại'
+  );
+});
+
+const filteredTournaments = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return allSeasonTournaments.value.filter((t) => {
+    if (activeTierFilter.value && !matchesTierFilter(t.tier, activeTierFilter.value)) {
+      return false;
+    }
     if (filterStatus.value && t.status !== filterStatus.value) return false;
+    if (q && !t.name.toLowerCase().includes(q)) return false;
     return true;
-  })
-);
-
-const ongoingCount = computed(
-  () => filteredTournaments.value.filter((t) => t.status === 'ongoing').length
-);
-
-const completedCount = computed(
-  () => filteredTournaments.value.filter((t) => t.status === 'completed').length
-);
+  });
+});
 
 const groupedTournaments = computed(() => {
-  const groups = TOURNAMENT_TIERS.map((tier) => ({
-    tier,
-    items: filteredTournaments.value.filter((t) => normalizeTier(t.tier) === tier.value),
+  const groups = SIDEBAR_TIER_GROUPS.map((meta) => ({
+    meta,
+    items: filteredTournaments.value.filter((t) => tierToGroupKey(t.tier) === meta.key),
   })).filter((g) => g.items.length > 0);
 
   return groups.map((g, idx) => ({
@@ -272,44 +197,49 @@ const groupedTournaments = computed(() => {
   }));
 });
 
-function getSummary(t: Tournament) {
-  return computeTournamentSummary(t);
-}
-
-function tournamentLink(documentId: string, fromTier?: TournamentTier) {
+function tournamentLink(documentId: string, fromTier?: string) {
   if (fromTier) {
     return { path: `/tournaments/${documentId}`, query: { fromTier } };
   }
   return `/tournaments/${documentId}`;
 }
 
-async function loadTournaments() {
-  loading.value = true;
+async function loadTournaments(force = false) {
   errorMsg.value = '';
+  const hasCache = dataStore.getCachedTournaments(activeSeasonId.value) !== null;
+  if (!hasCache || force) {
+    fetching.value = true;
+  }
   try {
-    const res = await api.getTournaments({
-      seasonId: filterSeasonId.value || undefined,
-    });
-    allSeasonTournaments.value = res.data || [];
+    await dataStore.ensureTournaments(activeSeasonId.value, { force });
   } catch (err) {
     errorMsg.value = extractApiError(err);
   } finally {
-    loading.value = false;
+    fetching.value = false;
   }
 }
 
-async function handleSeasonChange(seasonId: string) {
-  filterSeasonId.value = seasonId;
-  if (seasonId) seasonsStore.setSelectedSeason(seasonId);
-  await loadTournaments();
-}
+watch(
+  () => seasonsStore.selectedSeasonId,
+  (nextId, prevId) => {
+    dataStore.activeRouteContext = { kind: 'tournaments', seasonId: nextId || undefined };
+    if (nextId !== prevId) {
+      loadTournaments(false);
+    }
+  }
+);
 
 onMounted(async () => {
+  dataStore.activeRouteContext = {
+    kind: 'tournaments',
+    seasonId: activeSeasonId.value,
+  };
   try {
-    await seasonsStore.fetchSeasons(true);
+    await seasonsStore.fetchSeasons();
   } catch {
     // Non-blocking
   }
-  await loadTournaments();
+  await loadTournaments(false);
+  dataStore.checkForUpdates();
 });
 </script>

@@ -19,8 +19,7 @@
     },
     "slug": {
       "type": "uid",
-      "targetField": "name",
-      "required": true
+      "targetField": "name"
     },
     "challonge_url": {
       "type": "string"
@@ -29,8 +28,7 @@
       "type": "string"
     },
     "start_date": {
-      "type": "datetime",
-      "required": true
+      "type": "datetime"
     },
     "status": {
       "type": "enumeration",

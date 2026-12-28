@@ -1,91 +1,147 @@
 <template>
-  <header class="sticky top-0 z-40 border-b border-line bg-base">
-    <div class="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-4 sm:px-6 lg:px-8">
-      <NuxtLink to="/" class="flex shrink-0 items-center gap-2.5">
+  <header class="sticky top-0 z-40 border-b border-line bg-sidebar">
+    <div class="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-6">
+      <!-- Sidebar toggle button on split pages -->
+      <button
+        v-if="hasSidebar"
+        type="button"
+        class="hidden h-8 w-8 shrink-0 place-items-center rounded-md border border-line bg-surface text-muted transition-colors duration-150 hover:border-accent/50 hover:bg-elevated hover:text-ink lg:grid"
+        :title="sidebar.isOpen.value ? 'Thu gọn thanh mục lục' : 'Mở thanh mục lục'"
+        :aria-label="sidebar.isOpen.value ? 'Thu gọn thanh mục lục' : 'Mở thanh mục lục'"
+        :aria-expanded="sidebar.isOpen.value"
+        @click="sidebar.toggle()"
+      >
+        <PanelLeftClose v-if="sidebar.isOpen.value" class="h-4 w-4 text-accent" />
+        <PanelLeftOpen v-else class="h-4 w-4" />
+      </button>
+
+      <NuxtLink to="/" class="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <span
-          class="grid h-7 w-7 place-items-center rounded-md bg-accent font-display text-base font-extrabold leading-none text-white"
+          class="grid h-7 w-7 place-items-center rounded-md bg-gold font-display text-base font-extrabold leading-none text-zinc-950"
         >
           M
         </span>
-        <span class="font-display text-xl font-bold uppercase tracking-wider text-ink">
-          Mahado <span class="text-muted font-semibold">Score</span>
+        <span class="text-sm font-bold tracking-tight text-ink sm:text-[15px]">
+          Mahado Score
         </span>
       </NuxtLink>
 
-      <nav class="hidden items-center gap-1 text-sm md:flex">
+      <!-- Desktop primary nav tabs beside logo -->
+      <nav class="ml-3 hidden items-center gap-1 md:flex" aria-label="Điều hướng chính">
         <NuxtLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="rounded-md px-3 py-1.5 font-medium transition-colors duration-150"
+          v-for="tab in navTabs"
+          :key="tab.to"
+          :to="tab.to"
+          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150"
           :class="
-            isActive(item.to)
-              ? 'bg-elevated text-ink'
-              : 'text-muted hover:text-ink'
+            isTabActive(tab)
+              ? 'border-accent/40 bg-accent/15 font-semibold text-accent'
+              : 'border-transparent text-ink-soft hover:bg-elevated/60 hover:text-ink'
           "
         >
-          {{ item.label }}
+          <component :is="tab.icon" class="h-3.5 w-3.5 shrink-0" />
+          <span>{{ tab.label }}</span>
         </NuxtLink>
       </nav>
 
-      <div class="ml-auto flex items-center gap-2.5">
+      <!-- Mobile sidebar toggle -->
+      <button
+        v-if="hasSidebar"
+        type="button"
+        class="ml-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[11px] font-medium text-ink-soft transition-colors hover:bg-elevated sm:gap-1.5 sm:px-2.5 sm:text-xs lg:hidden"
+        :aria-expanded="sidebar.isOpen.value"
+        :aria-label="sidebar.isOpen.value ? 'Thu gọn mục lục' : 'Mở mục lục'"
+        @click="sidebar.toggle()"
+      >
+        <PanelLeft class="h-3.5 w-3.5 text-accent" />
+        <span>Mục lục</span>
+      </button>
+
+      <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
         <ThemeToggle />
         <NuxtLink
           :to="auth.isAuthenticated ? '/admin' : '/admin/login'"
-          class="mahado-btn-secondary hidden py-1.5 text-xs sm:inline-flex"
+          class="mahado-btn-secondary py-1.5 px-2.5 text-xs sm:px-3.5"
         >
           {{ auth.isAuthenticated ? 'Quản trị' : 'Đăng nhập' }}
         </NuxtLink>
-
-        <button
-          type="button"
-          class="grid h-8 w-8 place-items-center rounded-md border border-line bg-surface text-muted transition-colors hover:text-ink md:hidden"
-          aria-label="Mở menu"
-          @click="mobileOpen = !mobileOpen"
-        >
-          <X v-if="mobileOpen" class="h-4 w-4" />
-          <Menu v-else class="h-4 w-4" />
-        </button>
       </div>
     </div>
 
-    <div v-if="mobileOpen" class="border-t border-line bg-surface px-4 py-2 md:hidden">
+    <!-- Mobile secondary scrollable nav row -->
+    <nav
+      class="flex items-center gap-1.5 overflow-x-auto border-t border-line px-3 py-1.5 sm:px-6 md:hidden"
+      aria-label="Điều hướng chính"
+    >
       <NuxtLink
-        v-for="item in navItems"
-        :key="item.to"
-        :to="item.to"
-        class="block rounded-md px-3 py-2 text-sm font-medium transition-colors"
-        :class="isActive(item.to) ? 'bg-elevated text-ink' : 'text-muted hover:text-ink'"
-        @click="mobileOpen = false"
+        v-for="tab in navTabs"
+        :key="tab.to"
+        :to="tab.to"
+        class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150"
+        :class="
+          isTabActive(tab)
+            ? 'border-accent/40 bg-accent/15 font-semibold text-accent'
+            : 'border-transparent text-ink-soft hover:bg-elevated/60 hover:text-ink'
+        "
       >
-        {{ item.label }}
+        <component :is="tab.icon" class="h-3.5 w-3.5 shrink-0" />
+        <span>{{ tab.label }}</span>
       </NuxtLink>
-      <NuxtLink
-        :to="auth.isAuthenticated ? '/admin' : '/admin/login'"
-        class="mt-1 block rounded-md border-t border-line px-3 py-2 pt-2.5 text-sm font-medium text-accent"
-        @click="mobileOpen = false"
-      >
-        {{ auth.isAuthenticated ? 'Bảng điều khiển Admin' : 'Đăng nhập Admin' }}
-      </NuxtLink>
-    </div>
+    </nav>
   </header>
 </template>
 
 <script setup lang="ts">
-import { Menu, X } from 'lucide-vue-next';
+import {
+  BarChart3,
+  CalendarDays,
+  List,
+  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-vue-next';
 import { useAuthStore } from '~/stores/auth';
 
 const route = useRoute();
 const auth = useAuthStore();
-const mobileOpen = ref(false);
+const sidebar = useSidebar();
 
-const navItems = [
-  { to: '/', label: 'Bảng xếp hạng' },
-  { to: '/tournaments', label: 'Giải đấu' },
+const hasSidebar = computed(
+  () =>
+    route.path === '/' ||
+    route.path === '/calendar' ||
+    route.path.startsWith('/tournaments')
+);
+
+interface NavTab {
+  to: string;
+  label: string;
+  icon: any;
+  match: (path: string) => boolean;
+}
+
+const navTabs: NavTab[] = [
+  {
+    to: '/calendar',
+    label: 'Lịch giải đấu',
+    icon: CalendarDays,
+    match: (path) => path === '/calendar',
+  },
+  {
+    to: '/',
+    label: 'Bảng xếp hạng',
+    icon: BarChart3,
+    match: (path) => path === '/',
+  },
+  {
+    to: '/tournaments',
+    label: 'Tất cả giải đấu',
+    icon: List,
+    match: (path) => path.startsWith('/tournaments'),
+  },
 ];
 
-function isActive(to: string): boolean {
-  if (to === '/') return route.path === '/';
-  return route.path.startsWith(to);
+function isTabActive(tab: NavTab): boolean {
+  return tab.match(route.path);
 }
 </script>

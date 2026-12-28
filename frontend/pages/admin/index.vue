@@ -26,25 +26,35 @@
       </button>
     </header>
 
-    <!-- Toast -->
-    <div
-      v-if="toast.message"
-      class="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm"
-      :class="
-        toast.type === 'success'
-          ? 'border-win/30 bg-win/10 text-win'
-          : 'border-loss/30 bg-loss/10 text-loss'
-      "
-    >
-      <div class="flex items-center gap-2">
-        <CheckCircle2 v-if="toast.type === 'success'" class="h-4 w-4 shrink-0" />
-        <AlertCircle v-else class="h-4 w-4 shrink-0" />
-        <span>{{ toast.message }}</span>
-      </div>
-      <button type="button" class="text-xs font-semibold opacity-80 hover:opacity-100" @click="toast.message = ''">
-        Đóng
-      </button>
-    </div>
+    <!-- Floating Toast -->
+    <Teleport to="body">
+      <Transition name="dropdown-pop">
+        <div
+          v-if="toast.message"
+          class="fixed bottom-5 right-5 z-50 flex max-w-md items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3 text-sm shadow-xl"
+          :class="
+            toast.type === 'success'
+              ? 'border-win/40 text-win'
+              : 'border-loss/40 text-loss'
+          "
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-2">
+            <CheckCircle2 v-if="toast.type === 'success'" class="h-4 w-4 shrink-0" />
+            <AlertCircle v-else class="h-4 w-4 shrink-0" />
+            <span>{{ toast.message }}</span>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 text-xs font-semibold opacity-80 hover:opacity-100"
+            @click="clearToast"
+          >
+            Đóng
+          </button>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- Tabs -->
     <div class="flex gap-1 overflow-x-auto border-b border-line">
@@ -78,38 +88,19 @@
             <input
               v-model="seasonForm.name"
               required
+              minlength="2"
               placeholder="Ví dụ: Season 2 - 2027"
               class="mahado-input"
             />
           </div>
 
-          <div>
-            <label class="mahado-label">Ngày giờ bắt đầu *</label>
-            <input
-              v-model="seasonForm.start_date"
-              type="datetime-local"
-              required
-              class="mahado-input"
-            />
-          </div>
-
-          <div>
-            <label class="mahado-label">Ngày giờ kết thúc</label>
-            <input
-              v-model="seasonForm.end_date"
-              type="datetime-local"
-              class="mahado-input"
-            />
-          </div>
-
-          <div>
-            <label class="mahado-label">Trạng thái</label>
-            <select v-model="seasonForm.status" class="mahado-input cursor-pointer">
-              <option value="upcoming">Sắp diễn ra (upcoming)</option>
-              <option value="active">Đang diễn ra (active)</option>
-              <option value="ended">Đã kết thúc (ended)</option>
-            </select>
-          </div>
+          <p
+            v-if="!seasonForm.documentId"
+            class="rounded-md border border-line bg-base px-3 py-2 text-xs text-muted"
+          >
+            Mùa giải mới sẽ ở trạng thái <strong class="text-ink">Sắp diễn ra</strong>. Sau khi tạo, bấm
+            <strong class="text-win">Start Season</strong> để mở mùa giải.
+          </p>
 
           <div>
             <label class="mahado-label">Mô tả</label>
@@ -143,9 +134,26 @@
           <h2 class="text-sm font-semibold text-ink">
             Danh sách mùa giải <span class="tabular-nums text-muted">({{ seasons.length }})</span>
           </h2>
-          <button type="button" class="text-xs font-medium text-accent hover:underline" @click="loadAll">
-            Làm mới
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="refreshingAll"
+            @click="refreshAllData"
+          >
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': refreshingAll }" />
+            {{ refreshingAll ? 'Đang làm mới…' : 'Làm mới' }}
           </button>
+        </div>
+
+        <div
+          v-if="activeSeason"
+          class="flex items-center gap-2 border-b border-line bg-win/5 px-4 py-2.5 text-xs text-muted"
+        >
+          <span class="h-2 w-2 shrink-0 rounded-full bg-win"></span>
+          <span>
+            Đang diễn ra: <strong class="text-ink">{{ activeSeason.name }}</strong>. Cần bấm
+            <strong class="text-draw">End Season</strong> trước khi Start mùa giải khác.
+          </span>
         </div>
 
         <div v-if="seasons.length === 0" class="px-4 py-12 text-center text-sm text-muted">
@@ -163,34 +171,42 @@
                 <StatusBadge :status="s.status" />
               </div>
               <div class="text-xs tabular-nums text-muted">
-                Bắt đầu: {{ formatDateTime(s.start_date) }}
-                <template v-if="s.end_date"> · Kết thúc: {{ formatDateTime(s.end_date) }}</template>
+                <template v-if="s.start_date">
+                  Bắt đầu: {{ formatDateTime(s.start_date) }}
+                  <template v-if="s.end_date"> · Kết thúc: {{ formatDateTime(s.end_date) }}</template>
+                </template>
+                <template v-else>
+                  Chưa bắt đầu (bấm Start Season để ghi nhận thời gian bắt đầu)
+                </template>
               </div>
               <p v-if="s.description" class="line-clamp-2 text-xs text-muted">{{ s.description }}</p>
             </div>
 
             <div class="flex shrink-0 flex-wrap items-center gap-1.5">
               <button
-                v-if="s.status !== 'active'"
+                v-if="s.status === 'upcoming'"
                 type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-win transition-colors hover:bg-elevated"
-                @click="changeSeasonStatus(s, 'active')"
+                class="mahado-action-btn mahado-action-win"
+                :disabled="Boolean(activeSeason) || updatingSeasonStatusId === s.documentId"
+                :title="activeSeason ? `Mùa ${activeSeason.name} đang diễn ra` : 'Bắt đầu mùa giải'"
+                @click="startSeason(s)"
               >
                 <Play class="h-3.5 w-3.5" />
                 Start Season
               </button>
               <button
-                v-if="s.status !== 'ended'"
+                v-if="s.status === 'active'"
                 type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-draw transition-colors hover:bg-elevated"
-                @click="changeSeasonStatus(s, 'ended')"
+                class="mahado-action-btn mahado-action-warn"
+                :disabled="endingSeason"
+                @click="openEndSeasonConfirm(s)"
               >
                 <Flag class="h-3.5 w-3.5" />
                 End Season
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:bg-elevated hover:text-ink"
+                class="mahado-action-icon"
                 title="Sửa"
                 @click="editSeason(s)"
               >
@@ -198,7 +214,7 @@
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:border-loss/35 hover:bg-loss/10 hover:text-loss"
+                class="mahado-action-icon-danger"
                 title="Xóa"
                 @click="removeSeason(s)"
               >
@@ -219,24 +235,79 @@
 
         <form class="space-y-3.5" @submit.prevent="submitTournament">
           <div>
-            <label class="mahado-label">Tên giải đấu *</label>
+            <label class="mahado-label">Link Challonge</label>
+            <div class="flex gap-2">
+              <input
+                v-model="tournamentForm.challonge_url"
+                placeholder="https://challonge.com/vi/Eft_1"
+                class="mahado-input flex-1"
+                @input="handleChallongeUrlInput"
+              />
+              <button
+                type="button"
+                class="mahado-action-btn mahado-action-accent shrink-0 px-3"
+                :disabled="previewingChallonge || !hasChallongeInput"
+                @click="fetchChallongePreview(true)"
+              >
+                <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': previewingChallonge }" />
+                {{ previewingChallonge ? 'Đang lấy…' : 'Lấy tên' }}
+              </button>
+            </div>
+            <p class="mt-1 text-[11px] text-muted">
+              Dán link giải Challonge để tự động lấy tên, người chơi và điểm vào hệ thống khi tạo.
+            </p>
+            <div
+              v-if="challongePreview"
+              class="mt-2 rounded-md border border-win/35 bg-win/10 px-3 py-2 text-xs text-win"
+            >
+              Tìm thấy: <strong>{{ challongePreview.tournament_name || challongePreview.challonge_slug }}</strong>
+              · {{ challongePreview.participants_count }} người chơi · {{ challongePreview.total_rounds }} round
+            </div>
+            <div
+              v-else-if="challongePreviewError"
+              class="mt-2 rounded-md border border-loss/35 bg-loss/10 px-3 py-2 text-xs text-loss"
+            >
+              {{ challongePreviewError }}
+            </div>
+          </div>
+
+          <div>
+            <label class="mahado-label">
+              Tên giải đấu {{ hasChallongeInput ? '(tự lấy từ Challonge nếu để trống)' : '*' }}
+            </label>
             <input
               v-model="tournamentForm.name"
-              required
-              placeholder="Ví dụ: Mahado Weekly #3"
+              :required="!hasChallongeInput"
+              minlength="2"
+              placeholder="Ví dụ: Edison Fun Tournament"
               class="mahado-input"
+              @input="nameManuallyEdited = Boolean(tournamentForm.name.trim())"
             />
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label class="mahado-label">Thuộc mùa giải *</label>
-              <select v-model="tournamentForm.season" required class="mahado-input cursor-pointer">
-                <option value="" disabled>Chọn mùa giải</option>
-                <option v-for="s in seasons" :key="s.documentId" :value="s.documentId">
-                  {{ s.name }}
+              <select
+                v-model="tournamentForm.season"
+                required
+                class="mahado-input cursor-pointer"
+                :disabled="selectableSeasons.length === 0"
+              >
+                <option value="" disabled>
+                  {{
+                    activeSeasons.length === 0
+                      ? 'Chưa có mùa giải đang active'
+                      : 'Chọn mùa giải đang diễn ra'
+                  }}
+                </option>
+                <option v-for="s in selectableSeasons" :key="s.documentId" :value="s.documentId">
+                  {{ s.name }}{{ s.status !== 'active' ? ' (Đã kết thúc)' : '' }}
                 </option>
               </select>
+              <p v-if="activeSeasons.length === 0" class="mt-1 text-[11px] text-draw">
+                Vào tab Mùa giải bấm Start Season để chọn mùa cho giải đấu mới.
+              </p>
             </div>
             <div>
               <label class="mahado-label">Ngạch giải (Tier)</label>
@@ -248,51 +319,11 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label class="mahado-label">Trạng thái</label>
-              <select v-model="tournamentForm.status" class="mahado-input cursor-pointer">
-                <option value="upcoming">Sắp diễn ra</option>
-                <option value="ongoing">Đang diễn ra</option>
-                <option value="completed">Đã kết thúc</option>
-              </select>
-            </div>
-            <div>
-              <label class="mahado-label">Số round dự kiến</label>
-              <input
-                v-model.number="tournamentForm.total_rounds"
-                type="number"
-                min="0"
-                class="mahado-input tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label class="mahado-label">Ngày giờ bắt đầu *</label>
-            <input
-              v-model="tournamentForm.start_date"
-              type="datetime-local"
-              required
-              class="mahado-input"
-            />
-          </div>
-
-          <div>
-            <label class="mahado-label">Link Challonge</label>
-            <input
-              v-model="tournamentForm.challonge_url"
-              placeholder="https://challonge.com/yugioh_online_tournament"
-              class="mahado-input"
-              @input="autoFillChallongeSlug"
-            />
-          </div>
-
           <div>
             <label class="mahado-label">Challonge Slug</label>
             <input
               v-model="tournamentForm.challonge_slug"
-              placeholder="yugioh_online_tournament"
+              placeholder="Tự điền từ Link Challonge"
               class="mahado-input"
             />
           </div>
@@ -330,7 +361,11 @@
           </div>
 
           <div class="flex gap-2 pt-1">
-            <button type="submit" class="mahado-btn-primary flex-1" :disabled="savingTournament">
+            <button
+              type="submit"
+              class="mahado-btn-primary flex-1"
+              :disabled="savingTournament || (!tournamentForm.documentId && activeSeasons.length === 0)"
+            >
               <Save class="h-4 w-4" />
               {{ tournamentForm.documentId ? 'Cập nhật giải' : 'Tạo giải đấu' }}
             </button>
@@ -351,8 +386,14 @@
           <h2 class="text-sm font-semibold text-ink">
             Danh sách giải đấu <span class="tabular-nums text-muted">({{ tournaments.length }})</span>
           </h2>
-          <button type="button" class="text-xs font-medium text-accent hover:underline" @click="loadAll">
-            Làm mới
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="refreshingAll"
+            @click="refreshAllData"
+          >
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': refreshingAll }" />
+            {{ refreshingAll ? 'Đang làm mới…' : 'Làm mới' }}
           </button>
         </div>
 
@@ -386,10 +427,23 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
+              <NuxtLink
+                :to="`/tournaments/${t.documentId}`"
+                class="mahado-action-btn mahado-action-neutral"
+              >
+                <Eye class="h-3.5 w-3.5" />
+                Xem chi tiết
+              </NuxtLink>
+
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-elevated disabled:opacity-50"
-                :disabled="syncingId === t.documentId"
+                class="mahado-action-btn mahado-action-accent"
+                :disabled="syncingId === t.documentId || !(t.challonge_url || t.challonge_slug)"
+                :title="
+                  !(t.challonge_url || t.challonge_slug)
+                    ? 'Chưa có Link hoặc Slug Challonge để đồng bộ'
+                    : 'Đồng bộ kết quả từ Challonge'
+                "
                 @click="syncChallonge(t)"
               >
                 <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': syncingId === t.documentId }" />
@@ -398,7 +452,7 @@
 
               <button
                 type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-elevated"
+                class="mahado-action-btn mahado-action-neutral"
                 @click="openScoreEntryFor(t.documentId)"
               >
                 <Grid class="h-3.5 w-3.5" />
@@ -408,7 +462,7 @@
               <button
                 v-if="t.status === 'upcoming'"
                 type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-win transition-colors hover:bg-elevated"
+                class="mahado-action-btn mahado-action-win"
                 @click="changeTournamentStatus(t, 'ongoing')"
               >
                 <Play class="h-3.5 w-3.5" />
@@ -418,7 +472,7 @@
               <button
                 v-if="t.status !== 'completed'"
                 type="button"
-                class="inline-flex items-center gap-1 rounded-md border border-line bg-base px-2.5 py-1.5 text-xs font-medium text-draw transition-colors hover:bg-elevated"
+                class="mahado-action-btn mahado-action-warn"
                 @click="changeTournamentStatus(t, 'completed')"
               >
                 <CheckCircle2 class="h-3.5 w-3.5" />
@@ -427,7 +481,7 @@
 
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:bg-elevated hover:text-ink"
+                class="mahado-action-icon"
                 title="Sửa"
                 @click="editTournament(t)"
               >
@@ -435,7 +489,7 @@
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:border-loss/35 hover:bg-loss/10 hover:text-loss"
+                class="mahado-action-icon-danger"
                 title="Xóa"
                 @click="removeTournament(t)"
               >
@@ -466,14 +520,26 @@
           </select>
         </div>
 
-        <div
-          v-if="selectedTournament?.scoring_rule"
-          class="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted"
-        >
-          <span>W <strong class="font-semibold text-win">{{ selectedTournament.scoring_rule.win ?? 1 }}</strong></span>
-          <span>D <strong class="font-semibold text-draw">{{ selectedTournament.scoring_rule.draw ?? 0.5 }}</strong></span>
-          <span>L <strong class="font-semibold text-loss">{{ selectedTournament.scoring_rule.loss ?? 0 }}</strong></span>
-          <span>BYE <strong class="font-semibold text-accent">{{ selectedTournament.scoring_rule.bye ?? 1 }}</strong></span>
+        <div class="flex flex-wrap items-center gap-4">
+          <div
+            v-if="selectedTournament?.scoring_rule"
+            class="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted"
+          >
+            <span>W <strong class="font-semibold text-win">{{ selectedTournament.scoring_rule.win ?? 1 }}</strong></span>
+            <span>D <strong class="font-semibold text-draw">{{ selectedTournament.scoring_rule.draw ?? 0.5 }}</strong></span>
+            <span>L <strong class="font-semibold text-loss">{{ selectedTournament.scoring_rule.loss ?? 0 }}</strong></span>
+            <span>BYE <strong class="font-semibold text-accent">{{ selectedTournament.scoring_rule.bye ?? 1 }}</strong></span>
+          </div>
+
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="refreshingAll || loadingScores"
+            @click="refreshAllData"
+          >
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': refreshingAll || loadingScores }" />
+            {{ refreshingAll || loadingScores ? 'Đang làm mới…' : 'Làm mới' }}
+          </button>
         </div>
       </div>
 
@@ -485,6 +551,7 @@
       </div>
       <ScoreMatrix
         v-else
+        :key="selectedTournamentId"
         editable
         :scores="selectedTournamentScores"
         :total-rounds="selectedTournament.total_rounds"
@@ -533,15 +600,43 @@
 
           <div>
             <label class="mahado-label">Ảnh đại diện (Avatar)</label>
+            <div
+              v-if="existingAvatarUrl && !removeExistingAvatar && !avatarFile"
+              class="mb-2 flex items-center gap-3 rounded-lg border border-line bg-base p-2"
+            >
+              <img
+                :src="existingAvatarUrl"
+                alt="Avatar hiện tại"
+                class="h-10 w-10 rounded-full border border-line object-cover"
+              />
+              <span class="flex-1 truncate text-xs text-muted">Ảnh đại diện hiện tại</span>
+              <button
+                type="button"
+                class="text-xs font-medium text-loss hover:underline"
+                @click="removeExistingAvatar = true"
+              >
+                Xóa ảnh
+              </button>
+            </div>
+            <p v-else-if="removeExistingAvatar && !avatarFile" class="mb-2 flex items-center justify-between text-xs text-draw">
+              <span>Ảnh đại diện sẽ bị xóa khi lưu.</span>
+              <button type="button" class="text-accent hover:underline" @click="removeExistingAvatar = false">
+                Hoàn tác
+              </button>
+            </p>
             <input
+              ref="avatarInputRef"
               type="file"
               accept="image/*"
               class="block w-full cursor-pointer text-xs text-muted file:mr-3 file:rounded-md file:border file:border-line file:bg-elevated file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:border-accent"
               @change="onAvatarSelected"
             />
-            <p v-if="avatarFile" class="mt-1.5 text-xs text-win">
-              Đã chọn: {{ avatarFile.name }}
-            </p>
+            <div v-if="avatarFile" class="mt-1.5 flex items-center justify-between gap-2 text-xs text-win">
+              <span class="truncate">Đã chọn: {{ avatarFile.name }}</span>
+              <button type="button" class="shrink-0 text-muted hover:text-ink" @click="clearSelectedAvatarFile">
+                Bỏ chọn
+              </button>
+            </div>
           </div>
 
           <div>
@@ -576,8 +671,14 @@
           <h2 class="text-sm font-semibold text-ink">
             Danh sách người chơi <span class="tabular-nums text-muted">({{ players.length }})</span>
           </h2>
-          <button type="button" class="text-xs font-medium text-accent hover:underline" @click="loadAll">
-            Làm mới
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="refreshingAll"
+            @click="refreshAllData"
+          >
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': refreshingAll }" />
+            {{ refreshingAll ? 'Đang làm mới…' : 'Làm mới' }}
           </button>
         </div>
 
@@ -621,7 +722,7 @@
             <div class="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:bg-elevated hover:text-ink"
+                class="mahado-action-icon"
                 title="Sửa"
                 @click="editPlayer(p)"
               >
@@ -629,7 +730,7 @@
               </button>
               <button
                 type="button"
-                class="rounded-md border border-line p-1.5 text-muted transition-colors hover:border-loss/35 hover:bg-loss/10 hover:text-loss"
+                class="mahado-action-icon-danger"
                 title="Xóa"
                 @click="removePlayer(p)"
               >
@@ -640,6 +741,102 @@
         </div>
       </div>
     </section>
+
+    <!-- ================= TAB 5: ADMINS (TOURNAMENT_ADMIN ONLY) ================= -->
+    <section v-if="auth.isAdmin && activeTab === 'admins'">
+      <AdminInvitePanel @toast="showToast" />
+    </section>
+
+    <!-- Confirm End Season Modal -->
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div
+          v-if="confirmEndSeasonTarget"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          @click.self="closeEndSeasonConfirm"
+        >
+          <div
+            class="modal-panel w-full max-w-md overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="end-season-modal-title"
+          >
+            <div class="h-1 w-full bg-amber-500"></div>
+
+            <div class="space-y-4 p-6">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-draw/40 bg-draw/15 text-draw">
+                    <AlertTriangle class="h-5 w-5" />
+                  </div>
+                  <div class="space-y-1">
+                    <h3
+                      id="end-season-modal-title"
+                      class="font-display text-xl font-bold uppercase tracking-wide text-ink"
+                    >
+                      Xác nhận kết thúc mùa giải
+                    </h3>
+                    <p class="text-xs text-muted">
+                      Thao tác này sẽ đóng mùa giải hiện tại.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="mahado-action-icon shrink-0"
+                  title="Đóng"
+                  :disabled="endingSeason"
+                  @click="closeEndSeasonConfirm"
+                >
+                  <X class="h-4 w-4" />
+                </button>
+              </div>
+
+              <div class="rounded-lg border border-line bg-base p-3.5 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-semibold text-ink">{{ confirmEndSeasonTarget.name }}</span>
+                  <StatusBadge :status="confirmEndSeasonTarget.status" />
+                </div>
+                <div class="text-xs tabular-nums text-muted">
+                  {{
+                    confirmEndSeasonTarget.start_date
+                      ? `Bắt đầu: ${formatDateTime(confirmEndSeasonTarget.start_date)}`
+                      : 'Chưa ghi nhận ngày bắt đầu'
+                  }}
+                </div>
+              </div>
+
+              <p class="text-xs leading-relaxed text-muted">
+                Hệ thống sẽ ghi nhận thời gian kết thúc ngay lúc này và chuyển mùa giải sang trạng thái
+                <strong class="text-ink">Đã kết thúc (ended)</strong>. Sau khi xác nhận, bạn mới có thể bấm
+                <strong class="text-win">Start Season</strong> cho mùa giải khác.
+              </p>
+            </div>
+
+            <div class="flex flex-col-reverse gap-2.5 border-t border-line bg-elevated/40 px-6 py-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                class="mahado-btn-secondary"
+                :disabled="endingSeason"
+                @click="closeEndSeasonConfirm"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                class="mahado-btn-warn"
+                :disabled="endingSeason"
+                @click="confirmEndSeason"
+              >
+                <Flag class="h-4 w-4" />
+                {{ endingSeason ? 'Đang kết thúc…' : 'Xác nhận End Season' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -650,6 +847,7 @@ import {
   Swords,
   Grid,
   Users,
+  ShieldCheck,
   Pencil,
   Trash2,
   Save,
@@ -659,10 +857,17 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
+  X,
+  Eye,
 } from 'lucide-vue-next';
+import type { Component } from 'vue';
 import { useAuthStore } from '~/stores/auth';
 import { useSeasonsStore } from '~/stores/seasons';
+import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
+import type { AdminTabKey } from '~/utils/auth';
+import { getVisibleAdminTabs } from '~/utils/auth';
 import type {
   MatchResult,
   Player,
@@ -678,11 +883,9 @@ import {
   DEFAULT_SCORING_RULE,
   extractChallongeSlug,
   formatDateTime,
-  fromDateTimeLocal,
   getInitials,
   normalizeTier,
   tierShortLabel,
-  toDateTimeLocal,
   TOURNAMENT_TIERS,
 } from '~/utils/format';
 
@@ -692,16 +895,35 @@ definePageMeta({
 
 const auth = useAuthStore();
 const seasonsStore = useSeasonsStore();
+const dataStore = useTournamentDataStore();
 const api = useApi();
 
-const tabs = [
-  { key: 'seasons', label: 'Mùa giải', icon: CalendarRange },
-  { key: 'tournaments', label: 'Giải đấu', icon: Swords },
-  { key: 'scores', label: 'Nhập điểm nhanh', icon: Grid },
-  { key: 'players', label: 'Người chơi', icon: Users },
-] as const;
+const TAB_ICONS: Record<AdminTabKey, Component> = {
+  seasons: CalendarRange,
+  tournaments: Swords,
+  scores: Grid,
+  players: Users,
+  admins: ShieldCheck,
+};
 
-const activeTab = ref<(typeof tabs)[number]['key']>('seasons');
+const tabs = computed(() =>
+  getVisibleAdminTabs(auth.isAdmin).map((tab) => ({
+    ...tab,
+    icon: TAB_ICONS[tab.key],
+  }))
+);
+
+const activeTab = ref<AdminTabKey>('seasons');
+
+watch(
+  () => auth.isAdmin,
+  (isAdmin) => {
+    if (!isAdmin && activeTab.value === 'admins') {
+      activeTab.value = 'seasons';
+    }
+  },
+  { immediate: true }
+);
 
 const seasons = ref<Season[]>([]);
 const tournaments = ref<Tournament[]>([]);
@@ -711,65 +933,101 @@ const toast = reactive<{ type: 'success' | 'error'; message: string }>({
   type: 'success',
   message: '',
 });
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearToast() {
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  toast.message = '';
+}
 
 function showToast(type: 'success' | 'error', message: string) {
+  if (toastTimer) clearTimeout(toastTimer);
   toast.type = type;
   toast.message = message;
+  toastTimer = setTimeout(() => {
+    toast.message = '';
+    toastTimer = null;
+  }, 4500);
 }
 
 // ===== SEASONS =====
 const savingSeason = ref(false);
+const updatingSeasonStatusId = ref('');
+const confirmEndSeasonTarget = ref<Season | null>(null);
+const endingSeason = ref(false);
+
+const activeSeason = computed(() => seasons.value.find((s) => s.status === 'active') || null);
+
 const seasonForm = reactive({
   documentId: '',
   name: '',
-  start_date: '',
-  end_date: '',
-  status: 'upcoming' as SeasonStatus,
   description: '',
 });
 
 function resetSeasonForm() {
   seasonForm.documentId = '';
   seasonForm.name = '';
-  seasonForm.start_date = '';
-  seasonForm.end_date = '';
-  seasonForm.status = 'upcoming';
   seasonForm.description = '';
 }
 
 function editSeason(s: Season) {
   seasonForm.documentId = s.documentId;
   seasonForm.name = s.name;
-  seasonForm.start_date = toDateTimeLocal(s.start_date);
-  seasonForm.end_date = toDateTimeLocal(s.end_date);
-  seasonForm.status = s.status;
   seasonForm.description = s.description || '';
+}
+
+function makeUniqueSlug(name: string, existingSlugs: Array<string | undefined | null>): string {
+  const base =
+    name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `item-${Date.now()}`;
+
+  const used = new Set(existingSlugs.filter(Boolean).map((s) => String(s).toLowerCase()));
+  let candidate = base;
+  let suffix = 1;
+  while (used.has(candidate.toLowerCase())) {
+    suffix += 1;
+    candidate = `${base}-${suffix}`;
+  }
+  return candidate;
 }
 
 async function submitSeason() {
   savingSeason.value = true;
   try {
-    const startIso = fromDateTimeLocal(seasonForm.start_date);
-    if (!startIso) {
-      showToast('error', 'Ngày giờ bắt đầu không hợp lệ.');
+    const trimmedName = seasonForm.name.trim();
+    if (trimmedName.length < 2) {
+      showToast('error', 'Tên mùa giải phải có ít nhất 2 ký tự (ví dụ: Season 1 - 2027).');
       return;
     }
-    const payload = {
-      name: seasonForm.name.trim(),
-      start_date: startIso,
-      end_date: fromDateTimeLocal(seasonForm.end_date),
-      status: seasonForm.status,
-      description: seasonForm.description.trim() || null,
-    };
 
     if (seasonForm.documentId) {
-      await api.updateSeason(seasonForm.documentId, payload);
+      await api.updateSeason(seasonForm.documentId, {
+        name: trimmedName,
+        description: seasonForm.description.trim() || null,
+      });
       showToast('success', 'Đã cập nhật mùa giải.');
     } else {
-      await api.createSeason(payload);
-      showToast('success', 'Đã tạo mùa giải mới.');
+      await api.createSeason({
+        name: trimmedName,
+        slug: makeUniqueSlug(
+          trimmedName,
+          seasons.value.map((s) => s.slug)
+        ),
+        status: 'upcoming',
+        description: seasonForm.description.trim() || null,
+      });
+      showToast('success', 'Đã tạo mùa giải mới. Bấm "Start Season" khi sẵn sàng mở mùa.');
     }
     resetSeasonForm();
+    dataStore.invalidateAll();
     await loadAll();
   } catch (err) {
     showToast('error', extractApiError(err));
@@ -778,18 +1036,57 @@ async function submitSeason() {
   }
 }
 
-async function changeSeasonStatus(s: Season, status: SeasonStatus) {
-  try {
-    await api.updateSeason(s.documentId, { status });
+async function startSeason(s: Season) {
+  if (activeSeason.value && activeSeason.value.documentId !== s.documentId) {
     showToast(
-      'success',
-      status === 'active'
-        ? `Đã bắt đầu mùa giải "${s.name}".`
-        : `Đã kết thúc mùa giải "${s.name}".`
+      'error',
+      `Hiện đang có mùa giải "${activeSeason.value.name}" hoạt động. Vui lòng End mùa giải đó trước.`
     );
+    return;
+  }
+  updatingSeasonStatusId.value = s.documentId;
+  try {
+    await api.updateSeason(s.documentId, {
+      status: 'active',
+      start_date: s.start_date || new Date().toISOString(),
+    });
+    dataStore.invalidateAll();
+    showToast('success', `Đã bắt đầu mùa giải "${s.name}".`);
     await loadAll();
   } catch (err) {
     showToast('error', extractApiError(err));
+  } finally {
+    updatingSeasonStatusId.value = '';
+  }
+}
+
+function openEndSeasonConfirm(s: Season) {
+  confirmEndSeasonTarget.value = s;
+}
+
+function closeEndSeasonConfirm() {
+  if (endingSeason.value) return;
+  confirmEndSeasonTarget.value = null;
+}
+
+async function confirmEndSeason() {
+  const target = confirmEndSeasonTarget.value;
+  if (!target) return;
+
+  endingSeason.value = true;
+  try {
+    await api.updateSeason(target.documentId, {
+      status: 'ended',
+      end_date: new Date().toISOString(),
+    });
+    confirmEndSeasonTarget.value = null;
+    dataStore.invalidateAll();
+    showToast('success', `Đã kết thúc mùa giải "${target.name}".`);
+    await loadAll();
+  } catch (err) {
+    showToast('error', extractApiError(err));
+  } finally {
+    endingSeason.value = false;
   }
 }
 
@@ -797,6 +1094,7 @@ async function removeSeason(s: Season) {
   if (!confirm(`Bạn chắc chắn muốn xóa mùa giải "${s.name}"?`)) return;
   try {
     await api.deleteSeason(s.documentId);
+    dataStore.invalidateAll();
     showToast('success', 'Đã xóa mùa giải.');
     if (seasonForm.documentId === s.documentId) resetSeasonForm();
     await loadAll();
@@ -808,87 +1106,183 @@ async function removeSeason(s: Season) {
 // ===== TOURNAMENTS =====
 const savingTournament = ref(false);
 const syncingId = ref('');
+const previewingChallonge = ref(false);
+const nameManuallyEdited = ref(false);
+const challongePreview = ref<{
+  challonge_slug: string;
+  tournament_name: string | null;
+  status: TournamentStatus;
+  start_date: string | null;
+  participants_count: number;
+  total_rounds: number;
+  entries_count: number;
+} | null>(null);
+const challongePreviewError = ref('');
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+
 const tournamentForm = reactive({
   documentId: '',
   name: '',
   season: '',
   tier: 'weekly' as TournamentTier,
-  start_date: '',
-  status: 'upcoming' as TournamentStatus,
-  total_rounds: 0,
   challonge_url: '',
   challonge_slug: '',
   scoring_rule: { ...DEFAULT_SCORING_RULE } as ScoringRule,
 });
 
-function autoFillChallongeSlug() {
-  const slug = extractChallongeSlug(tournamentForm.challonge_url);
-  if (slug) {
-    tournamentForm.challonge_slug = slug;
+const activeSeasons = computed(() => seasons.value.filter((s) => s.status === 'active'));
+const selectableSeasons = computed(() => {
+  if (!tournamentForm.documentId || !tournamentForm.season) {
+    return activeSeasons.value;
+  }
+  const alreadyIncluded = activeSeasons.value.some(
+    (s) => s.documentId === tournamentForm.season
+  );
+  if (alreadyIncluded) return activeSeasons.value;
+  const currentSeason = seasons.value.find((s) => s.documentId === tournamentForm.season);
+  return currentSeason ? [currentSeason, ...activeSeasons.value] : activeSeasons.value;
+});
+
+const hasChallongeInput = computed(() =>
+  Boolean(tournamentForm.challonge_url.trim() || tournamentForm.challonge_slug.trim())
+);
+
+async function fetchChallongePreview(forceToast = false) {
+  const url = tournamentForm.challonge_url.trim();
+  const slugInput = tournamentForm.challonge_slug.trim();
+  const extracted = slugInput || extractChallongeSlug(url) || '';
+  if (!extracted) {
+    challongePreview.value = null;
+    challongePreviewError.value = '';
+    return;
+  }
+
+  previewingChallonge.value = true;
+  challongePreviewError.value = '';
+  try {
+    const preview = await api.previewChallonge({
+      challonge_url: url || undefined,
+      challonge_slug: slugInput || undefined,
+      scoring_rule: { ...tournamentForm.scoring_rule },
+    });
+    challongePreview.value = preview;
+    if (preview.challonge_slug) {
+      tournamentForm.challonge_slug = preview.challonge_slug;
+    }
+    if (
+      preview.tournament_name &&
+      (forceToast || !tournamentForm.name.trim() || !nameManuallyEdited.value)
+    ) {
+      tournamentForm.name = preview.tournament_name;
+      nameManuallyEdited.value = false;
+    }
+  } catch (err) {
+    challongePreview.value = null;
+    const msg = extractApiError(err);
+    challongePreviewError.value = msg;
+    if (forceToast) showToast('error', msg);
+  } finally {
+    previewingChallonge.value = false;
   }
 }
 
+function handleChallongeUrlInput() {
+  const slug = extractChallongeSlug(tournamentForm.challonge_url);
+  tournamentForm.challonge_slug = slug || '';
+  challongePreview.value = null;
+  challongePreviewError.value = '';
+
+  if (previewTimer) clearTimeout(previewTimer);
+  if (!slug || tournamentForm.documentId) return;
+
+  previewTimer = setTimeout(() => {
+    fetchChallongePreview(false);
+  }, 450);
+}
+
 function resetTournamentForm() {
+  if (previewTimer) clearTimeout(previewTimer);
   tournamentForm.documentId = '';
   tournamentForm.name = '';
-  tournamentForm.season = seasons.value[0]?.documentId || '';
+  tournamentForm.season = activeSeason.value?.documentId || '';
   tournamentForm.tier = 'weekly';
-  tournamentForm.start_date = '';
-  tournamentForm.status = 'upcoming';
-  tournamentForm.total_rounds = 0;
   tournamentForm.challonge_url = '';
   tournamentForm.challonge_slug = '';
   tournamentForm.scoring_rule = { ...DEFAULT_SCORING_RULE };
+  challongePreview.value = null;
+  challongePreviewError.value = '';
+  nameManuallyEdited.value = false;
 }
 
 function editTournament(t: Tournament) {
+  if (previewTimer) clearTimeout(previewTimer);
   tournamentForm.documentId = t.documentId;
   tournamentForm.name = t.name;
   tournamentForm.season = t.season?.documentId || '';
   tournamentForm.tier = normalizeTier(t.tier);
-  tournamentForm.start_date = toDateTimeLocal(t.start_date);
-  tournamentForm.status = t.status;
-  tournamentForm.total_rounds = t.total_rounds || 0;
   tournamentForm.challonge_url = t.challonge_url || '';
   tournamentForm.challonge_slug = t.challonge_slug || '';
   tournamentForm.scoring_rule = {
     ...DEFAULT_SCORING_RULE,
     ...(t.scoring_rule || {}),
   };
+  challongePreview.value = null;
+  challongePreviewError.value = '';
+  nameManuallyEdited.value = true;
 }
 
 async function submitTournament() {
   savingTournament.value = true;
   try {
-    const startIso = fromDateTimeLocal(tournamentForm.start_date);
-    if (!startIso) {
-      showToast('error', 'Ngày giờ bắt đầu giải đấu không hợp lệ.');
+    const trimmedName = tournamentForm.name.trim();
+    const challongeUrl = tournamentForm.challonge_url.trim() || null;
+    const challongeSlug =
+      tournamentForm.challonge_slug.trim() ||
+      extractChallongeSlug(tournamentForm.challonge_url) ||
+      null;
+
+    if (!challongeUrl && !challongeSlug && trimmedName.length < 2) {
+      showToast('error', 'Nhập tên giải đấu (tối thiểu 2 ký tự) hoặc dán Link Challonge.');
       return;
     }
-    const payload = {
-      name: tournamentForm.name.trim(),
+
+    const basePayload = {
+      ...(trimmedName ? { name: trimmedName } : {}),
       season: tournamentForm.season || null,
       tier: tournamentForm.tier,
-      start_date: startIso,
-      status: tournamentForm.status,
-      total_rounds: Number(tournamentForm.total_rounds || 0),
-      challonge_url: tournamentForm.challonge_url.trim() || null,
-      challonge_slug:
-        tournamentForm.challonge_slug.trim() ||
-        extractChallongeSlug(tournamentForm.challonge_url) ||
-        null,
+      challonge_url: challongeUrl,
+      challonge_slug: challongeSlug,
       scoring_rule: { ...tournamentForm.scoring_rule },
     };
 
     if (tournamentForm.documentId) {
-      await api.updateTournament(tournamentForm.documentId, payload);
+      if (trimmedName.length < 2) {
+        showToast('error', 'Tên giải đấu phải có ít nhất 2 ký tự.');
+        return;
+      }
+      await api.updateTournament(tournamentForm.documentId, {
+        ...basePayload,
+        name: trimmedName,
+      });
       showToast('success', 'Đã cập nhật giải đấu.');
     } else {
-      await api.createTournament(payload);
-      showToast('success', 'Đã tạo giải đấu mới.');
+      const slugSeed = trimmedName || challongeSlug || `tournament-${Date.now()}`;
+      const res = await api.createTournament({
+        ...basePayload,
+        slug: makeUniqueSlug(
+          slugSeed,
+          tournaments.value.map((t) => t.slug)
+        ),
+      });
+      const syncMsg = res?.meta?.sync?.message;
+      showToast('success', syncMsg || 'Đã tạo giải đấu mới.');
     }
     resetTournamentForm();
+    dataStore.invalidateAll();
     await loadAll();
+    if (selectedTournamentId.value) {
+      await loadSelectedTournamentScores();
+    }
   } catch (err) {
     showToast('error', extractApiError(err));
   } finally {
@@ -899,6 +1293,7 @@ async function submitTournament() {
 async function changeTournamentStatus(t: Tournament, status: TournamentStatus) {
   try {
     await api.updateTournament(t.documentId, { status });
+    dataStore.invalidateAll();
     showToast('success', `Đã cập nhật trạng thái giải "${t.name}".`);
     await loadAll();
   } catch (err) {
@@ -913,6 +1308,7 @@ async function syncChallonge(t: Tournament) {
       challonge_url: t.challonge_url || undefined,
       challonge_slug: t.challonge_slug || undefined,
     });
+    dataStore.invalidateAll();
     showToast('success', res.message);
     await loadAll();
     if (selectedTournamentId.value === t.documentId) {
@@ -929,6 +1325,7 @@ async function removeTournament(t: Tournament) {
   if (!confirm(`Bạn chắc chắn muốn xóa giải đấu "${t.name}"?`)) return;
   try {
     await api.deleteTournament(t.documentId);
+    dataStore.invalidateAll();
     showToast('success', 'Đã xóa giải đấu.');
     if (tournamentForm.documentId === t.documentId) resetTournamentForm();
     if (selectedTournamentId.value === t.documentId) selectedTournamentId.value = '';
@@ -975,7 +1372,7 @@ async function handleBulkSaveScores(
   items: Array<{
     playerId: string;
     round_number: number;
-    result: MatchResult;
+    result: MatchResult | null;
     points: number;
     opponent_name: string | null;
     note: string | null;
@@ -988,6 +1385,7 @@ async function handleBulkSaveScores(
       tournamentId: selectedTournamentId.value,
       scores: items,
     });
+    dataStore.invalidateAll();
     showToast('success', res.message);
     await Promise.all([loadAll(), loadSelectedTournamentScores()]);
   } catch (err) {
@@ -1000,6 +1398,9 @@ async function handleBulkSaveScores(
 // ===== PLAYERS =====
 const savingPlayer = ref(false);
 const avatarFile = ref<File | null>(null);
+const avatarInputRef = ref<HTMLInputElement | null>(null);
+const existingAvatarUrl = ref<string | null>(null);
+const removeExistingAvatar = ref(false);
 const playerForm = reactive({
   documentId: '',
   name: '',
@@ -1008,9 +1409,19 @@ const playerForm = reactive({
   bio: '',
 });
 
+function clearSelectedAvatarFile() {
+  avatarFile.value = null;
+  if (avatarInputRef.value) {
+    avatarInputRef.value.value = '';
+  }
+}
+
 function onAvatarSelected(event: Event) {
   const input = event.target as HTMLInputElement;
   avatarFile.value = input.files?.[0] || null;
+  if (avatarFile.value) {
+    removeExistingAvatar.value = false;
+  }
 }
 
 function resetPlayerForm() {
@@ -1019,7 +1430,9 @@ function resetPlayerForm() {
   playerForm.nickname = '';
   playerForm.challonge_username = '';
   playerForm.bio = '';
-  avatarFile.value = null;
+  existingAvatarUrl.value = null;
+  removeExistingAvatar.value = false;
+  clearSelectedAvatarFile();
 }
 
 function editPlayer(p: Player) {
@@ -1028,7 +1441,9 @@ function editPlayer(p: Player) {
   playerForm.nickname = p.nickname || '';
   playerForm.challonge_username = p.challonge_username || '';
   playerForm.bio = p.bio || '';
-  avatarFile.value = null;
+  existingAvatarUrl.value = api.getMediaUrl(p.avatar?.url);
+  removeExistingAvatar.value = false;
+  clearSelectedAvatarFile();
 }
 
 async function submitPlayer() {
@@ -1048,6 +1463,8 @@ async function submitPlayer() {
     };
     if (avatarId) {
       payload.avatar = avatarId;
+    } else if (playerForm.documentId && removeExistingAvatar.value) {
+      payload.avatar = null;
     }
 
     if (playerForm.documentId) {
@@ -1058,6 +1475,7 @@ async function submitPlayer() {
       showToast('success', 'Đã thêm người chơi mới.');
     }
     resetPlayerForm();
+    dataStore.invalidateAll();
     await loadAll();
   } catch (err) {
     showToast('error', extractApiError(err));
@@ -1070,6 +1488,7 @@ async function removePlayer(p: Player) {
   if (!confirm(`Bạn chắc chắn muốn xóa người chơi "${p.name}"?`)) return;
   try {
     await api.deletePlayer(p.documentId);
+    dataStore.invalidateAll();
     showToast('success', 'Đã xóa người chơi.');
     if (playerForm.documentId === p.documentId) resetPlayerForm();
     await loadAll();
@@ -1079,6 +1498,8 @@ async function removePlayer(p: Player) {
 }
 
 // ===== LOAD ALL =====
+const refreshingAll = ref(false);
+
 async function loadAll() {
   try {
     const [sRes, tRes, pRes] = await Promise.all([
@@ -1089,10 +1510,10 @@ async function loadAll() {
     seasons.value = sRes.data || [];
     tournaments.value = tRes.data || [];
     players.value = pRes.data || [];
-    seasonsStore.seasons = seasons.value;
+    seasonsStore.setSeasonsFromAdmin(seasons.value);
 
-    if (!tournamentForm.season && seasons.value.length > 0) {
-      tournamentForm.season = seasons.value[0].documentId;
+    if (!tournamentForm.season || !activeSeasons.value.some((s) => s.documentId === tournamentForm.season)) {
+      tournamentForm.season = activeSeason.value?.documentId || '';
     }
     if (!selectedTournamentId.value && tournaments.value.length > 0) {
       selectedTournamentId.value = tournaments.value[0].documentId;
@@ -1103,10 +1524,45 @@ async function loadAll() {
   }
 }
 
+async function refreshAllData() {
+  if (refreshingAll.value) return;
+  refreshingAll.value = true;
+  try {
+    await loadAll();
+    if (activeTab.value === 'scores' && selectedTournamentId.value) {
+      await loadSelectedTournamentScores();
+    }
+  } finally {
+    refreshingAll.value = false;
+  }
+}
+
 async function handleLogout() {
   auth.logout();
   await navigateTo('/admin/login');
 }
 
-onMounted(loadAll);
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && confirmEndSeasonTarget.value) {
+    closeEndSeasonConfirm();
+  }
+}
+
+onMounted(() => {
+  dataStore.activeRouteContext = { kind: 'other' };
+  document.addEventListener('keydown', handleGlobalKeydown);
+  loadAll();
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleGlobalKeydown);
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (previewTimer) {
+    clearTimeout(previewTimer);
+    previewTimer = null;
+  }
+});
 </script>

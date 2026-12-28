@@ -35,6 +35,42 @@ export function normalizeScoringRule(raw: unknown): ScoringRule {
   };
 }
 
+export function normalizeOptionalText(value: unknown): string | null {
+  if (value == null) return null;
+  const str = String(value);
+  return str.length > 0 ? str : null;
+}
+
+export function isSameRoundScore(
+  existing: any,
+  next: {
+    points: number;
+    result: string;
+    opponent_name: string | null;
+    note: string | null;
+  }
+): boolean {
+  return (
+    Number(existing.points ?? 0) === Number(next.points) &&
+    existing.result === next.result &&
+    normalizeOptionalText(existing.opponent_name) === normalizeOptionalText(next.opponent_name) &&
+    normalizeOptionalText(existing.note) === normalizeOptionalText(next.note)
+  );
+}
+
+export async function runInChunks<T>(
+  items: T[],
+  chunkSize: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  if (items.length === 0) return;
+  const size = Math.max(1, chunkSize);
+  for (let i = 0; i < items.length; i += size) {
+    const chunk = items.slice(i, i + size);
+    await Promise.all(chunk.map((item) => worker(item)));
+  }
+}
+
 export function roundNumber(val: number): number {
   return Math.round(val * 100) / 100;
 }
@@ -248,9 +284,11 @@ export function computeSeasonLeaderboard(
   return sorted.map((entry, idx) => {
     const matchesPlayed = entry.wins + entry.draws + entry.losses;
     const winRate = matchesPlayed > 0 ? roundNumber((entry.wins / matchesPlayed) * 100) : 0;
-    entry.tournaments.sort(
-      (a, b) => new Date(a.start_date).getTime() - new Date(b.start_date).getTime()
-    );
+    entry.tournaments.sort((a, b) => {
+      const ta = a.start_date ? new Date(a.start_date).getTime() || 0 : 0;
+      const tb = b.start_date ? new Date(b.start_date).getTime() || 0 : 0;
+      return ta - tb;
+    });
     return {
       rank: idx + 1,
       ...entry,

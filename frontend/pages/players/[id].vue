@@ -16,9 +16,14 @@
       </div>
     </div>
 
-    <div v-else-if="errorMsg || !history" class="mahado-card px-4 py-14 text-center text-sm text-loss">
-      {{ errorMsg || 'Không tìm thấy người chơi.' }}
-    </div>
+    <ApiErrorState
+      v-else-if="errorMsg || !history"
+      :message="errorMsg || 'Không tìm thấy người chơi.'"
+      :retrying="fetching"
+      back-to="/"
+      back-label="Về bảng xếp hạng"
+      @retry="loadPlayer(true)"
+    />
 
     <template v-else>
       <header class="space-y-5">
@@ -161,11 +166,14 @@
                   </span>
                 </td>
                 <td class="py-2.5 text-ink-soft">
-                  <span class="text-muted">vs</span> {{ r.opponent_name || '—' }}
+                  <span v-if="r.result === 'bye'" class="italic text-muted">Miễn đấu (BYE)</span>
+                  <template v-else>
+                    <span class="text-muted">vs</span> {{ r.opponent_name || '—' }}
+                  </template>
                 </td>
                 <td class="hidden py-2.5 text-xs text-muted md:table-cell">{{ r.note }}</td>
                 <td class="py-2.5 pr-4 text-right font-semibold tabular-nums text-ink">
-                  +{{ formatPoints(r.points) }}
+                  {{ Number(r.points || 0) > 0 ? `+${formatPoints(r.points)}` : formatPoints(r.points) }}
                 </td>
               </tr>
             </tbody>
@@ -178,15 +186,19 @@
 
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next';
+import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
-import type { MatchResult, PlayerHistoryResponse } from '~/types';
+import type { MatchResult } from '~/types';
 import { formatDateTime, formatPoints, getInitials } from '~/utils/format';
 
 const route = useRoute();
 const api = useApi();
+const dataStore = useTournamentDataStore();
 
-const history = ref<PlayerHistoryResponse | null>(null);
-const loading = ref(true);
+const playerId = computed(() => String(route.params.id));
+const history = computed(() => dataStore.getCachedPlayerHistory(playerId.value));
+const fetching = ref(false);
+const loading = computed(() => fetching.value && !history.value);
 const errorMsg = ref('');
 
 const avatarUrl = computed(() => api.getMediaUrl(history.value?.player?.avatar_url || null));
@@ -205,15 +217,31 @@ function resultText(result: MatchResult) {
   return 'Thua';
 }
 
-onMounted(async () => {
-  loading.value = true;
+async function loadPlayer(force = false) {
   errorMsg.value = '';
-  try {
-    history.value = await api.getPlayerHistory(String(route.params.id));
-  } catch (err) {
-    errorMsg.value = extractApiError(err);
-  } finally {
-    loading.value = false;
+  const hasCache = Boolean(dataStore.getCachedPlayerHistory(playerId.value));
+  if (!hasCache || force) {
+    fetching.value = true;
   }
+  try {
+    await dataStore.ensurePlayerHistory(playerId.value, { force });
+  } catch (err) {
+    if (!hasCache) {
+      errorMsg.value = extractApiError(err);
+    }
+  } finally {
+    fetching.value = false;
+  }
+}
+
+watch(playerId, (id) => {
+  dataStore.activeRouteContext = { kind: 'player', id };
+  loadPlayer(false);
+});
+
+onMounted(async () => {
+  dataStore.activeRouteContext = { kind: 'player', id: playerId.value };
+  await loadPlayer(false);
+  dataStore.checkForUpdates();
 });
 </script>

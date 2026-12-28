@@ -3,7 +3,7 @@
     <select
       :value="modelValue"
       :disabled="disabled || seasons.length === 0"
-      class="mahado-input cursor-pointer appearance-none pr-9 font-medium disabled:opacity-50"
+      class="mahado-input cursor-pointer appearance-none pr-9 text-[13px] font-medium disabled:opacity-50"
       @change="onChange"
     >
       <option v-if="allowAll" value="">Tất cả mùa giải</option>
@@ -13,7 +13,7 @@
         :key="season.documentId"
         :value="season.documentId"
       >
-        {{ season.name }}
+        {{ season.name }} ({{ statusLabel(season.status) }})
       </option>
     </select>
     <ChevronDown
@@ -39,5 +39,11 @@ const emit = defineEmits<{
 
 function onChange(event: Event) {
   emit('update:modelValue', (event.target as HTMLSelectElement).value);
+}
+
+function statusLabel(status: string) {
+  if (status === 'active') return 'Đang diễn ra';
+  if (status === 'upcoming') return 'Sắp diễn ra';
+  return 'Đã kết thúc';
 }
 </script>

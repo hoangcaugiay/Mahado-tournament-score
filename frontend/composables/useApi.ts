@@ -1,4 +1,7 @@
 import type {
+  AdminInviteCandidatesResponse,
+  AdminInviteRequest,
+  AdminInviteResponse,
   LeaderboardResponse,
   MatchResult,
   Player,
@@ -17,9 +20,20 @@ import type {
 import { useAuthStore } from '~/stores/auth';
 
 export function extractApiError(err: any): string {
+  const apiError = err?.data?.error || err?.response?._data?.error;
+  const fieldErrors = apiError?.details?.errors;
+  if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
+    const details = fieldErrors
+      .map((item: any) => {
+        const field = Array.isArray(item?.path) && item.path.length > 0 ? `${item.path.join('.')}: ` : '';
+        return `${field}${item?.message || ''}`.trim();
+      })
+      .filter(Boolean);
+    if (details.length > 0) return details.join(' | ');
+  }
+
   return (
-    err?.data?.error?.message ||
-    err?.response?._data?.error?.message ||
+    apiError?.message ||
     err?.data?.message ||
     err?.message ||
     'Đã xảy ra lỗi khi kết nối máy chủ.'
@@ -61,13 +75,35 @@ export function useApi() {
     });
   }
 
+  async function fetchAllPages<T>(
+    path: string,
+    query: Record<string, any> = {}
+  ): Promise<StrapiListResponse<T>> {
+    const all: T[] = [];
+    let page = 1;
+    let pageCount = 1;
+    let lastMeta: StrapiListResponse<T>['meta'];
+    do {
+      const res = await request<StrapiListResponse<T>>(path, {
+        query: {
+          ...query,
+          'pagination[page]': page,
+          'pagination[pageSize]': 100,
+        },
+      });
+      all.push(...(res.data || []));
+      lastMeta = res.meta;
+      pageCount = res.meta?.pagination?.pageCount || 1;
+      page += 1;
+    } while (page <= pageCount);
+    return { data: all, meta: lastMeta };
+  }
+
   // ===== PUBLIC READ & ANALYTICS =====
   function getSeasons() {
-    return request<StrapiListResponse<Season>>('/seasons', {
-      query: {
-        'sort[0]': 'start_date:desc',
-        'pagination[pageSize]': 100,
-      },
+    return fetchAllPages<Season>('/seasons', {
+      'sort[0]': 'start_date:desc',
+      'sort[1]': 'createdAt:desc',
     });
   }
 
@@ -75,6 +111,10 @@ export function useApi() {
     return request<LeaderboardResponse>('/leaderboard', {
       query: seasonId ? { seasonId } : undefined,
     });
+  }
+
+  function getSyncVersion() {
+    return request<{ version: string; checkedAt: string }>('/sync-version');
   }
 
   function getTournaments(params?: {
@@ -86,7 +126,6 @@ export function useApi() {
       'populate[season]': 'true',
       'populate[round_scores][populate][player]': 'true',
       'sort[0]': 'start_date:desc',
-      'pagination[pageSize]': 100,
     };
     if (params?.seasonId) {
       query['filters[season][documentId][$eq]'] = params.seasonId;
@@ -97,15 +136,13 @@ export function useApi() {
     if (params?.tier) {
       query['filters[tier][$eq]'] = params.tier;
     }
-    return request<StrapiListResponse<Tournament>>('/tournaments', { query });
+    return fetchAllPages<Tournament>('/tournaments', query);
   }
 
   function getTournamentById(documentId: string) {
     return request<StrapiSingleResponse<Tournament>>(`/tournaments/${documentId}`, {
       query: {
-        populate: {
-          season: true,
-        },
+        'populate[season]': 'true',
       },
     });
   }
@@ -145,12 +182,9 @@ export function useApi() {
   }
 
   function getPlayers() {
-    return request<StrapiListResponse<Player>>('/players', {
-      query: {
-        populate: 'avatar',
-        'sort[0]': 'name:asc',
-        'pagination[pageSize]': 200,
-      },
+    return fetchAllPages<Player>('/players', {
+      populate: 'avatar',
+      'sort[0]': 'name:asc',
     });
   }
 
@@ -163,7 +197,8 @@ export function useApi() {
   // ===== ADMIN MUTATIONS =====
   function createSeason(payload: {
     name: string;
-    start_date: string;
+    slug?: string;
+    start_date?: string | null;
     end_date?: string | null;
     status: SeasonStatus;
     description?: string | null;
@@ -200,19 +235,54 @@ export function useApi() {
   }
 
   function createTournament(payload: {
-    name: string;
+    name?: string;
+    slug?: string;
     challonge_url?: string | null;
     challonge_slug?: string | null;
-    start_date: string;
-    status: TournamentStatus;
+    start_date?: string | null;
+    status?: TournamentStatus;
     tier?: TournamentTier;
     total_rounds?: number;
     scoring_rule?: ScoringRule;
     season?: string | null;
   }) {
-    return request<StrapiSingleResponse<Tournament>>('/tournaments', {
+    return request<
+      StrapiSingleResponse<Tournament> & {
+        meta?: {
+          sync?: {
+            message: string;
+            challonge_slug: string;
+            participants_count: number;
+            total_rounds: number;
+            created_players: number;
+            created_scores: number;
+            updated_scores: number;
+          };
+        };
+      }
+    >('/tournaments', {
       method: 'POST',
       body: { data: payload },
+      authRequired: true,
+    });
+  }
+
+  function previewChallonge(payload: {
+    challonge_url?: string;
+    challonge_slug?: string;
+    scoring_rule?: ScoringRule;
+  }) {
+    return request<{
+      challonge_slug: string;
+      tournament_name: string | null;
+      status: TournamentStatus;
+      start_date: string | null;
+      participants_count: number;
+      total_rounds: number;
+      entries_count: number;
+    }>('/tournaments/preview-challonge', {
+      method: 'POST',
+      body: payload,
       authRequired: true,
     });
   }
@@ -324,7 +394,7 @@ export function useApi() {
     scores: Array<{
       playerId: string;
       round_number: number;
-      result: MatchResult;
+      result: MatchResult | null;
       points: number;
       opponent_name?: string | null;
       note?: string | null;
@@ -342,11 +412,26 @@ export function useApi() {
     });
   }
 
+  function getAdminInviteCandidates() {
+    return request<AdminInviteCandidatesResponse>('/admin-invites/candidates', {
+      authRequired: true,
+    });
+  }
+
+  function inviteAdmin(payload: AdminInviteRequest) {
+    return request<AdminInviteResponse>('/admin-invites/invite', {
+      method: 'POST',
+      body: payload,
+      authRequired: true,
+    });
+  }
+
   return {
     baseUrl,
     getMediaUrl,
     getSeasons,
     getLeaderboard,
+    getSyncVersion,
     getTournaments,
     getTournamentById,
     getRoundScores,
@@ -359,11 +444,14 @@ export function useApi() {
     createTournament,
     updateTournament,
     deleteTournament,
+    previewChallonge,
     importChallonge,
     createPlayer,
     updatePlayer,
     deletePlayer,
     uploadFile,
     bulkSaveScores,
+    getAdminInviteCandidates,
+    inviteAdmin,
   };
 }

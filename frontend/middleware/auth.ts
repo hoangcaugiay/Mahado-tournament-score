@@ -10,10 +10,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
     });
   }
 
-  if (!auth.user) {
+  if (auth.token && (!auth.verifiedSession || !auth.user?.role)) {
     const me = await auth.fetchMe();
     if (!me) {
-      return navigateTo('/admin/login');
+      return navigateTo({
+        path: '/admin/login',
+        query: to.fullPath !== '/admin' ? { redirect: to.fullPath } : undefined,
+      });
     }
   }
 });

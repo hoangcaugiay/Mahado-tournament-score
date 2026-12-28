@@ -1,10 +1,15 @@
 import { factories } from '@strapi/strapi';
+import {
+  isSameRoundScore,
+  normalizeOptionalText,
+  runInChunks,
+} from '../../../utils/scoring';
 
 interface BulkScoreItem {
   playerId: string;
   round_number: number;
-  result: 'win' | 'draw' | 'loss' | 'bye';
-  points: number;
+  result: 'win' | 'draw' | 'loss' | 'bye' | null | '';
+  points?: number | null;
   opponent_name?: string | null;
   note?: string | null;
 }
@@ -32,7 +37,9 @@ export default factories.createCoreController('api::round-score.round-score', ({
         tournament: { documentId: tournament.documentId },
       },
       populate: {
-        player: true,
+        player: {
+          fields: ['documentId'],
+        },
       },
       limit: 5000,
     });
@@ -44,66 +51,152 @@ export default factories.createCoreController('api::round-score.round-score', ({
       }
     }
 
-    let created = 0;
-    let updated = 0;
-    let maxRound = tournament.total_rounds || 0;
-
+    const dedupedItems = new Map<string, BulkScoreItem & { roundNum: number }>();
     for (const item of body.scores) {
       const roundNum = Number(item.round_number);
-      const pts = Number(item.points);
-      if (!item.playerId || !Number.isInteger(roundNum) || roundNum < 1 || !Number.isFinite(pts)) {
+      if (!item.playerId || !Number.isInteger(roundNum) || roundNum < 1) {
+        continue;
+      }
+      const isClear = item.result === null || item.result === '';
+      if (!isClear && !Number.isFinite(Number(item.points))) {
+        continue;
+      }
+      dedupedItems.set(`${item.playerId}:${roundNum}`, { ...item, roundNum });
+    }
+
+    type ScoreResult = 'win' | 'draw' | 'loss' | 'bye';
+    const deleteIds: string[] = [];
+    const updateOps: Array<{
+      documentId: string;
+      data: {
+        result: ScoreResult;
+        points: number;
+        opponent_name: string | null;
+        note: string | null;
+      };
+    }> = [];
+    const createOps: Array<{
+      tournament: string;
+      player: string;
+      round_number: number;
+      result: ScoreResult;
+      points: number;
+      opponent_name: string | null;
+      note: string | null;
+    }> = [];
+
+    for (const [key, item] of dedupedItems.entries()) {
+      const existing = existingByKey.get(key);
+
+      if (item.result === null || item.result === '') {
+        if (existing) {
+          deleteIds.push(existing.documentId);
+        }
         continue;
       }
 
-      if (roundNum > maxRound) maxRound = roundNum;
+      const pts = Number(item.points);
+      const result: ScoreResult =
+        item.result === 'win' ||
+        item.result === 'draw' ||
+        item.result === 'loss' ||
+        item.result === 'bye'
+          ? item.result
+          : 'loss';
 
-      const result = ['win', 'draw', 'loss', 'bye'].includes(item.result)
-        ? item.result
-        : 'loss';
-
-      const key = `${item.playerId}:${roundNum}`;
-      const existing = existingByKey.get(key);
+      const nextOpponent =
+        item.opponent_name !== undefined
+          ? normalizeOptionalText(item.opponent_name)
+          : existing
+            ? normalizeOptionalText(existing.opponent_name)
+            : null;
+      const nextNote =
+        item.note !== undefined
+          ? normalizeOptionalText(item.note)
+          : existing
+            ? normalizeOptionalText(existing.note)
+            : null;
 
       if (existing) {
-        await strapi.documents('api::round-score.round-score').update({
+        if (
+          isSameRoundScore(existing, {
+            points: pts,
+            result,
+            opponent_name: nextOpponent,
+            note: nextNote,
+          })
+        ) {
+          continue;
+        }
+        updateOps.push({
           documentId: existing.documentId,
           data: {
             result,
             points: pts,
-            opponent_name: item.opponent_name ?? existing.opponent_name ?? null,
-            note: item.note ?? existing.note ?? null,
+            opponent_name: nextOpponent,
+            note: nextNote,
           },
         });
-        updated += 1;
       } else {
-        const doc = await strapi.documents('api::round-score.round-score').create({
-          data: {
-            tournament: tournament.documentId,
-            player: item.playerId,
-            round_number: roundNum,
-            result,
-            points: pts,
-            opponent_name: item.opponent_name || null,
-            note: item.note || null,
-          },
+        createOps.push({
+          tournament: tournament.documentId,
+          player: item.playerId,
+          round_number: item.roundNum,
+          result,
+          points: pts,
+          opponent_name: nextOpponent,
+          note: nextNote,
         });
-        existingByKey.set(key, doc);
-        created += 1;
       }
     }
 
-    if (maxRound > (tournament.total_rounds || 0)) {
+    await runInChunks(deleteIds, 20, async (documentId) => {
+      await strapi.documents('api::round-score.round-score').delete({ documentId });
+    });
+
+    await runInChunks(updateOps, 20, async (op) => {
+      await strapi.documents('api::round-score.round-score').update({
+        documentId: op.documentId,
+        data: op.data,
+      });
+    });
+
+    await runInChunks(createOps, 20, async (data) => {
+      await strapi.documents('api::round-score.round-score').create({ data });
+    });
+
+    const latestScores = await strapi.documents('api::round-score.round-score').findMany({
+      filters: {
+        tournament: { documentId: tournament.documentId },
+      },
+      fields: ['round_number'],
+      sort: ['round_number:desc'],
+      limit: 1,
+    });
+
+    const maxRound = Number(latestScores[0]?.round_number || 0);
+    const nextTotalRounds =
+      maxRound > 0
+        ? Math.max(tournament.total_rounds || 0, maxRound)
+        : tournament.total_rounds || 0;
+
+    if (nextTotalRounds !== (tournament.total_rounds || 0)) {
       await strapi.documents('api::tournament.tournament').update({
         documentId: tournament.documentId,
-        data: { total_rounds: maxRound },
+        data: { total_rounds: nextTotalRounds },
       });
     }
 
+    const created = createOps.length;
+    const updated = updateOps.length;
+    const deleted = deleteIds.length;
+
     return {
-      message: `Đã lưu bảng điểm thành công (${created} thêm mới, ${updated} cập nhật).`,
+      message: `Đã lưu bảng điểm thành công (${created} thêm mới, ${updated} cập nhật, ${deleted} đã xóa).`,
       created,
       updated,
-      total_rounds: maxRound,
+      deleted,
+      total_rounds: nextTotalRounds,
     };
   },
 }));

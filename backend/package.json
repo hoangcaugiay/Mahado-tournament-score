@@ -12,6 +12,7 @@
     "start": "strapi start",
     "seed": "ts-node scripts/seed.ts",
     "strapi": "strapi",
+    "test": "node -r ts-node/register --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"

@@ -28,7 +28,7 @@
             type="text"
             required
             autocomplete="username"
-            placeholder="admin@mahado.local"
+            placeholder="Tên đăng nhập hoặc email"
             class="mahado-input"
           />
         </div>
@@ -68,6 +68,20 @@ import { AlertCircle } from 'lucide-vue-next';
 import { useAuthStore } from '~/stores/auth';
 import { extractApiError } from '~/composables/useApi';
 
+definePageMeta({
+  middleware: [
+    async () => {
+      const auth = useAuthStore();
+      if (!auth.isAuthenticated) return;
+      if (!auth.verifiedSession) {
+        const me = await auth.fetchMe();
+        if (!me) return;
+      }
+      return navigateTo('/admin');
+    },
+  ],
+});
+
 const auth = useAuthStore();
 const route = useRoute();
 
@@ -75,12 +89,6 @@ const identifier = ref('');
 const password = ref('');
 const submitting = ref(false);
 const errorMsg = ref('');
-
-onMounted(() => {
-  if (auth.isAuthenticated) {
-    navigateTo('/admin');
-  }
-});
 
 async function handleLogin() {
   submitting.value = true;

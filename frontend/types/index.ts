@@ -24,7 +24,7 @@ export interface Season {
   documentId: string;
   name: string;
   slug: string;
-  start_date: string;
+  start_date?: string | null;
   end_date?: string | null;
   status: SeasonStatus;
   description?: string | null;
@@ -49,7 +49,7 @@ export interface Tournament {
   slug: string;
   challonge_url?: string | null;
   challonge_slug?: string | null;
-  start_date: string;
+  start_date?: string | null;
   status: TournamentStatus;
   tier?: TournamentTier | null;
   total_rounds: number;
@@ -191,11 +191,77 @@ export interface StrapiSingleResponse<T> {
 
 export interface AuthUser {
   id: number;
+  documentId?: string;
   username: string;
   email: string;
+  confirmed?: boolean;
+  blocked?: boolean;
   role?: {
     id: number;
     name: string;
     type: string;
   };
+}
+
+export interface AdminInviteUserSummary {
+  id: number;
+  documentId?: string;
+  username: string;
+  email: string;
+  confirmed: boolean;
+  blocked: boolean;
+  role: {
+    id: number;
+    name: string;
+    type: string;
+  } | null;
+  linkedPlayer: {
+    id: number;
+    documentId: string;
+    name: string;
+  } | null;
+}
+
+export interface AdminInviteCandidatePlayer {
+  id: number;
+  documentId: string;
+  name: string;
+  nickname: string | null;
+  challonge_username: string | null;
+  avatar_url: string | null;
+  linkedUser: AdminInviteUserSummary | null;
+  inviteStatus: 'no_account' | 'has_user' | 'already_admin';
+}
+
+export interface AdminInviteCandidatesResponse {
+  admins: AdminInviteUserSummary[];
+  eligibleUsers: AdminInviteUserSummary[];
+  players: AdminInviteCandidatePlayer[];
+  defaultPasswordConfigured: boolean;
+}
+
+export type AdminInviteRequest =
+  | {
+      targetType: 'user';
+      userId: number | string;
+    }
+  | {
+      targetType: 'player';
+      playerId: string | number;
+      username?: string;
+      password?: string;
+      email?: string;
+    };
+
+export interface AdminInviteResponse {
+  status: 'created_and_invited' | 'promoted' | 'already_admin';
+  accountCreated: boolean;
+  message: string;
+  user: AdminInviteUserSummary;
+  player: {
+    id: number;
+    documentId: string;
+    name: string;
+  } | null;
+  defaultPassword?: string;
 }

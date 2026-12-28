@@ -12,10 +12,13 @@ export default {
   ],
   theme: {
     extend: {
-      colors: {
+      backgroundColor: {
         base: 'rgb(var(--bg-base) / <alpha-value>)',
+        sidebar: 'rgb(var(--bg-sidebar) / <alpha-value>)',
         surface: 'rgb(var(--bg-surface) / <alpha-value>)',
         elevated: 'rgb(var(--bg-elevated) / <alpha-value>)',
+      },
+      colors: {
         ink: 'rgb(var(--text-primary) / <alpha-value>)',
         'ink-soft': 'rgb(var(--text-secondary) / <alpha-value>)',
         muted: 'rgb(var(--text-muted) / <alpha-value>)',

@@ -2,10 +2,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   devtools: { enabled: false },
   modules: ['@pinia/nuxt', '@nuxtjs/tailwindcss'],
-  css: ['~/assets/css/main.css'],
   tailwindcss: {
     cssPath: '~/assets/css/main.css',
-    configPath: 'tailwind.config.ts',
   },
   runtimeConfig: {
     public: {
@@ -27,7 +25,7 @@ export default defineNuxtConfig({
           content:
             'Hệ thống quản lý giải đấu và bảng xếp hạng điểm Yu-Gi-Oh! theo mùa giải — Mahado Tournament Score.',
         },
-        { name: 'theme-color', content: '#2C2F33' },
+        { name: 'theme-color', content: '#21252B' },
       ],
       link: [
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
@@ -44,7 +42,7 @@ export default defineNuxtConfig({
       script: [
         {
           tagPosition: 'head',
-          innerHTML: `(function(){try{var k='mahado-color-mode';var m=localStorage.getItem(k)||'dark';var d=m==='system'?window.matchMedia('(prefers-color-scheme: dark)').matches:m==='dark';var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light';var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',d?'#2C2F33':'#F4F5F7');}catch(e){}})();`,
+          innerHTML: `(function(){try{var k='mahado-color-mode';var m=localStorage.getItem(k)||'dark';var d=m==='system'?window.matchMedia('(prefers-color-scheme: dark)').matches:m==='dark';var r=document.documentElement;r.classList.toggle('dark',d);r.classList.toggle('light',!d);r.style.colorScheme=d?'dark':'light';var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',d?'#21252B':'#F5F6F8');}catch(e){}})();`,
         },
       ],
     },

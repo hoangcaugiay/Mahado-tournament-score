@@ -6,6 +6,10 @@ export const useSeasonsStore = defineStore('seasons', () => {
   const selectedSeasonId = ref<string>('');
   const loading = ref(false);
   const loaded = ref(false);
+  const explicitAllSeasons = ref(false);
+
+  let inflightPromise: Promise<Season[]> | null = null;
+  let fetchToken = 0;
 
   const selectedSeason = computed<Season | null>(() => {
     if (!selectedSeasonId.value) return seasons.value[0] || null;
@@ -16,30 +20,55 @@ export const useSeasonsStore = defineStore('seasons', () => {
     );
   });
 
-  async function fetchSeasons(force = false) {
-    if (loaded.value && !force) return seasons.value;
-    loading.value = true;
-    try {
-      const api = useApi();
-      const res = await api.getSeasons();
-      seasons.value = res.data || [];
-      loaded.value = true;
+  function setSeasonsFromAdmin(list: Season[]) {
+    const wasLoaded = loaded.value;
+    seasons.value = list;
+    loaded.value = true;
 
-      if (
-        !selectedSeasonId.value ||
-        !seasons.value.some((s) => s.documentId === selectedSeasonId.value)
-      ) {
-        const active = seasons.value.find((s) => s.status === 'active');
-        selectedSeasonId.value = active?.documentId || seasons.value[0]?.documentId || '';
+    const isValidSelection =
+      Boolean(selectedSeasonId.value) &&
+      seasons.value.some((s) => s.documentId === selectedSeasonId.value);
+
+    if (!isValidSelection) {
+      if (wasLoaded && selectedSeasonId.value === '' && explicitAllSeasons.value) {
+        return;
       }
-      return seasons.value;
-    } finally {
-      loading.value = false;
+      const active = seasons.value.find((s) => s.status === 'active');
+      selectedSeasonId.value = active?.documentId || seasons.value[0]?.documentId || '';
+      explicitAllSeasons.value = false;
     }
+  }
+
+  async function fetchSeasons(force = false): Promise<Season[]> {
+    if (loaded.value && !force) return seasons.value;
+    if (inflightPromise && !force) return inflightPromise;
+
+    const token = ++fetchToken;
+    loading.value = true;
+    const api = useApi();
+
+    const promise = api
+      .getSeasons()
+      .then((res) => {
+        if (token === fetchToken) {
+          setSeasonsFromAdmin(res.data || []);
+        }
+        return seasons.value;
+      })
+      .finally(() => {
+        if (token === fetchToken) {
+          inflightPromise = null;
+          loading.value = false;
+        }
+      });
+
+    inflightPromise = promise;
+    return promise;
   }
 
   function setSelectedSeason(documentId: string) {
     selectedSeasonId.value = documentId;
+    explicitAllSeasons.value = documentId === '';
   }
 
   return {
@@ -49,6 +78,7 @@ export const useSeasonsStore = defineStore('seasons', () => {
     loading,
     loaded,
     fetchSeasons,
+    setSeasonsFromAdmin,
     setSelectedSeason,
   };
 });

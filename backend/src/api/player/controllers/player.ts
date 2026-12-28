@@ -1,5 +1,10 @@
 import { factories } from '@strapi/strapi';
-import { formatPlayerSummary, roundNumber } from '../../../utils/scoring';
+import {
+  computeSeasonLeaderboard,
+  formatPlayerSummary,
+  roundNumber,
+  TournamentBreakdown,
+} from '../../../utils/scoring';
 
 async function findEntityByIdentifier(
   strapi: any,
@@ -75,6 +80,7 @@ export default factories.createCoreController('api::player.player', ({ strapi })
     });
 
     const tournamentMap = new Map<string, any>();
+    const rawTournamentsByDocId = new Map<string, any>();
     const seasonMap = new Map<string, any>();
 
     let totalPoints = 0;
@@ -86,6 +92,8 @@ export default factories.createCoreController('api::player.player', ({ strapi })
     for (const s of scores) {
       const t = s.tournament;
       if (!t) continue;
+
+      rawTournamentsByDocId.set(t.documentId, t);
 
       const pts = Number(s.points || 0);
       totalPoints += pts;
@@ -112,7 +120,10 @@ export default factories.createCoreController('api::player.player', ({ strapi })
                 status: t.season.status,
               }
             : null,
+          base_points: 0,
+          bonus_points: 0,
           points: 0,
+          placement: null,
           wins: 0,
           draws: 0,
           losses: 0,
@@ -122,7 +133,8 @@ export default factories.createCoreController('api::player.player', ({ strapi })
       }
 
       const tEntry = tournamentMap.get(t.documentId)!;
-      tEntry.points = roundNumber(tEntry.points + pts);
+      tEntry.base_points = roundNumber(tEntry.base_points + pts);
+      tEntry.points = tEntry.base_points;
       if (s.result === 'win') tEntry.wins += 1;
       else if (s.result === 'draw') tEntry.draws += 1;
       else if (s.result === 'bye') tEntry.byes += 1;
@@ -165,12 +177,72 @@ export default factories.createCoreController('api::player.player', ({ strapi })
       }
     }
 
+    // Compute top4/top8 bonuses across all participants in completed tournaments
+    const completedTournaments = Array.from(rawTournamentsByDocId.values()).filter(
+      (t: any) => t.status === 'completed'
+    );
+
+    if (completedTournaments.length > 0) {
+      const completedDocIds = completedTournaments.map((t: any) => t.documentId);
+      const completedScores = await strapi
+        .documents('api::round-score.round-score')
+        .findMany({
+          filters: {
+            tournament: {
+              documentId: { $in: completedDocIds },
+            },
+          },
+          populate: {
+            player: {
+              fields: ['id', 'documentId', 'name', 'nickname', 'challonge_username'],
+            },
+            tournament: {
+              fields: ['documentId'],
+            },
+          },
+          limit: 10000,
+        });
+
+      const standings = computeSeasonLeaderboard(completedTournaments, completedScores);
+      const playerStanding = standings.find(
+        (entry) => entry.player.documentId === player.documentId
+      );
+
+      if (playerStanding) {
+        const breakdownByTournament = new Map<string, TournamentBreakdown>();
+        for (const tb of playerStanding.tournaments) {
+          breakdownByTournament.set(tb.tournament_document_id, tb);
+        }
+
+        for (const tEntry of tournamentMap.values()) {
+          const tb = breakdownByTournament.get(tEntry.documentId);
+          if (!tb) continue;
+          tEntry.base_points = tb.base_points;
+          tEntry.bonus_points = tb.bonus_points;
+          tEntry.points = tb.points;
+          tEntry.placement = tb.placement;
+
+          if (tb.bonus_points > 0) {
+            totalPoints += tb.bonus_points;
+            if (tEntry.season?.documentId && seasonMap.has(tEntry.season.documentId)) {
+              const sEntry = seasonMap.get(tEntry.season.documentId)!;
+              sEntry.points = roundNumber(sEntry.points + tb.bonus_points);
+            }
+          }
+        }
+      }
+    }
+
     const tournaments = Array.from(tournamentMap.values())
       .map((t) => ({
         ...t,
         rounds: t.rounds.sort((a: any, b: any) => a.round_number - b.round_number),
       }))
-      .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime());
+      .sort((a, b) => {
+        const ta = a.start_date ? new Date(a.start_date).getTime() || 0 : 0;
+        const tb = b.start_date ? new Date(b.start_date).getTime() || 0 : 0;
+        return tb - ta;
+      });
 
     const seasons = Array.from(seasonMap.values()).map(({ tournamentIds, ...rest }) => ({
       ...rest,

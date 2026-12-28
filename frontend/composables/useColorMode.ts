@@ -22,7 +22,7 @@ function applyModeToDom(resolved: ResolvedColorMode) {
   root.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#2C2F33' : '#F4F5F7');
+    meta.setAttribute('content', isDark ? '#21252B' : '#F5F6F8');
   }
 }
 

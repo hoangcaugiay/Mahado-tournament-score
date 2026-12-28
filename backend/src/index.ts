@@ -1,6 +1,7 @@
 import { backfillTournamentTiers, seedDatabase } from './seed';
+import { runInChunks } from './utils/scoring';
 
-const PUBLIC_ALLOWED_ACTIONS = [
+export const PUBLIC_ALLOWED_ACTIONS = [
   'api::season.season.find',
   'api::season.season.findOne',
   'api::player.player.find',
@@ -11,6 +12,7 @@ const PUBLIC_ALLOWED_ACTIONS = [
   'api::round-score.round-score.find',
   'api::round-score.round-score.findOne',
   'api::leaderboard.leaderboard.index',
+  'api::leaderboard.leaderboard.syncVersion',
 ];
 
 const PUBLIC_FORBIDDEN_PREFIXES = [
@@ -24,13 +26,14 @@ const PUBLIC_FORBIDDEN_PREFIXES = [
   'api::tournament.tournament.update',
   'api::tournament.tournament.delete',
   'api::tournament.tournament.importChallonge',
+  'api::tournament.tournament.previewChallonge',
   'api::round-score.round-score.create',
   'api::round-score.round-score.update',
   'api::round-score.round-score.delete',
   'api::round-score.round-score.bulkUpsert',
 ];
 
-const ADMIN_ALLOWED_ACTIONS = [
+export const ADMIN_ALLOWED_ACTIONS = [
   ...PUBLIC_ALLOWED_ACTIONS,
   'api::season.season.create',
   'api::season.season.update',
@@ -42,6 +45,7 @@ const ADMIN_ALLOWED_ACTIONS = [
   'api::tournament.tournament.update',
   'api::tournament.tournament.delete',
   'api::tournament.tournament.importChallonge',
+  'api::tournament.tournament.previewChallonge',
   'api::round-score.round-score.create',
   'api::round-score.round-score.update',
   'api::round-score.round-score.delete',
@@ -50,6 +54,12 @@ const ADMIN_ALLOWED_ACTIONS = [
   'plugin::upload.content-api.find',
   'plugin::upload.content-api.findOne',
   'plugin::users-permissions.user.me',
+  'plugin::users-permissions.role.find',
+];
+
+export const TOURNAMENT_ADMIN_ONLY_ACTIONS = [
+  'api::admin-invite.admin-invite.candidates',
+  'api::admin-invite.admin-invite.invite',
 ];
 
 async function ensurePermission(strapi: any, roleId: number, action: string) {
@@ -84,7 +94,7 @@ async function removePermission(strapi: any, roleId: number, action: string) {
   }
 }
 
-async function configureRolesAndPermissions(strapi: any) {
+export async function configureRolesAndPermissions(strapi: any) {
   const roleQuery = strapi.query('plugin::users-permissions.role');
 
   // 1. Public role: strictly read-only
@@ -93,7 +103,11 @@ async function configureRolesAndPermissions(strapi: any) {
     for (const action of PUBLIC_ALLOWED_ACTIONS) {
       await ensurePermission(strapi, publicRole.id, action);
     }
-    for (const forbidden of PUBLIC_FORBIDDEN_PREFIXES) {
+    for (const forbidden of [
+      ...PUBLIC_FORBIDDEN_PREFIXES,
+      ...TOURNAMENT_ADMIN_ONLY_ACTIONS,
+      'plugin::users-permissions.role.find',
+    ]) {
       await removePermission(strapi, publicRole.id, forbidden);
     }
   }
@@ -112,16 +126,20 @@ async function configureRolesAndPermissions(strapi: any) {
     });
   }
 
-  for (const action of ADMIN_ALLOWED_ACTIONS) {
+  for (const action of [...ADMIN_ALLOWED_ACTIONS, ...TOURNAMENT_ADMIN_ONLY_ACTIONS]) {
     await ensurePermission(strapi, tournamentAdminRole.id, action);
   }
 
   // 3. Grant same admin management permissions to default "authenticated" role
   //    while disabling public self-registration so only admin-created users can log in.
+  //    Admin-only invite actions MUST remain restricted to tournament_admin.
   const authenticatedRole = await roleQuery.findOne({ where: { type: 'authenticated' } });
   if (authenticatedRole) {
     for (const action of ADMIN_ALLOWED_ACTIONS) {
       await ensurePermission(strapi, authenticatedRole.id, action);
+    }
+    for (const adminOnlyAction of TOURNAMENT_ADMIN_ONLY_ACTIONS) {
+      await removePermission(strapi, authenticatedRole.id, adminOnlyAction);
     }
   }
 
@@ -142,8 +160,76 @@ async function configureRolesAndPermissions(strapi: any) {
   }
 }
 
+function slugifyText(input: string): string {
+  const normalized = input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return normalized || `item-${Date.now()}`;
+}
+
 export default {
-  register() {},
+  register({ strapi }: { strapi: any }) {
+    // Auto-populate unique slug for season & tournament when REST API omits it
+    strapi.documents.use(async (context: any, next: () => Promise<any>) => {
+      const slugUids = ['api::season.season', 'api::tournament.tournament'];
+      if (
+        slugUids.includes(context.uid) &&
+        context.action === 'create' &&
+        context.params?.data &&
+        !context.params.data.slug &&
+        context.params.data.name
+      ) {
+        const base = slugifyText(String(context.params.data.name));
+        let candidate = base;
+        let suffix = 1;
+        while (
+          (await strapi.documents(context.uid).findMany({
+            filters: { slug: candidate },
+            limit: 1,
+          })).length > 0
+        ) {
+          suffix += 1;
+          candidate = `${base}-${suffix}`;
+        }
+        context.params.data.slug = candidate;
+      }
+      return next();
+    });
+
+    // Clean up orphan round_scores before deleting a player or tournament
+    strapi.documents.use(async (context: any, next: () => Promise<any>) => {
+      if (
+        context.action === 'delete' &&
+        (context.uid === 'api::player.player' || context.uid === 'api::tournament.tournament')
+      ) {
+        const documentId = context.params?.documentId;
+        if (documentId) {
+          const relationField =
+            context.uid === 'api::player.player' ? 'player' : 'tournament';
+          const orphanScores = await strapi
+            .documents('api::round-score.round-score')
+            .findMany({
+              filters: {
+                [relationField]: { documentId },
+              },
+              fields: ['documentId'],
+              limit: 10000,
+            });
+
+          await runInChunks(orphanScores, 20, async (score: any) => {
+            await strapi.documents('api::round-score.round-score').delete({
+              documentId: score.documentId,
+            });
+          });
+        }
+      }
+      return next();
+    });
+  },
 
   async bootstrap({ strapi }: { strapi: any }) {
     try {

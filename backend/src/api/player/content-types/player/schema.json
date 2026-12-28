@@ -38,6 +38,12 @@
       "relation": "oneToMany",
       "target": "api::round-score.round-score",
       "mappedBy": "player"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user",
+      "private": true
     }
   }
 }

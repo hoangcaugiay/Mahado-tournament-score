@@ -1,74 +1,72 @@
 <template>
   <div class="mahado-card overflow-hidden">
-    <!-- Read-only Tournament Matrix -->
+    <!-- Read-only Tournament Matrix (Mockup 3) -->
     <template v-if="!editable">
-      <div v-if="rows.length === 0" class="px-4 py-14 text-center text-sm text-muted">
+      <div class="border-b border-line bg-sidebar/60 px-5 py-3">
+        <h2 class="font-display text-base font-bold uppercase tracking-wider text-ink">
+          Bảng điểm chi tiết theo round
+        </h2>
+      </div>
+
+      <div v-if="rows.length === 0" class="px-5 py-14 text-center text-sm text-muted">
         Chưa có dữ liệu điểm cho giải đấu này.
       </div>
       <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-[600px] text-sm">
+        <table class="w-full min-w-[640px] text-sm">
           <thead>
-            <tr class="border-b border-line text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
-              <th class="sticky left-0 z-10 w-12 bg-surface py-3 pl-4">#</th>
-              <th class="sticky left-12 z-10 min-w-[170px] bg-surface py-3 pr-4">Người chơi</th>
-              <th v-for="r in roundNumbers" :key="r" class="px-1.5 py-3 text-center">
-                R{{ r }}
+            <tr class="border-b border-line bg-sidebar/40 text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
+              <th class="sticky left-0 z-10 w-12 min-w-[48px] max-w-[48px] bg-surface py-3 pl-5 pr-2">#</th>
+              <th class="sticky left-12 z-10 min-w-[190px] bg-surface py-3 pr-4">Người chơi</th>
+              <th v-for="r in roundNumbers" :key="r" class="px-2 py-3 text-center whitespace-nowrap">
+                <template v-if="tournamentStatus === 'ongoing' && r === roundNumbers[roundNumbers.length - 1]">
+                  R{{ r }} (Đang đấu)
+                </template>
+                <template v-else>R{{ r }}</template>
               </th>
-              <th class="px-3 py-3 text-right">W–D–L</th>
-              <th v-if="showBonusColumn" class="px-3 py-3 text-right">Bonus</th>
-              <th class="py-3 pl-3 pr-4 text-right">Tổng</th>
+              <th v-if="showBonusColumn" class="px-3 py-3 text-center whitespace-nowrap">Bonus</th>
+              <th class="py-3 pl-3 pr-5 text-right whitespace-nowrap">Tổng điểm</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             <tr
               v-for="(row, idx) in rows"
               :key="row.player.documentId"
-              class="transition-colors duration-150 hover:bg-elevated/50"
+              class="group transition-colors duration-150 hover:bg-elevated"
             >
-              <td class="sticky left-0 z-10 bg-surface py-3 pl-4 font-display text-sm font-bold tabular-nums">
-                <span :class="rankTextClass(idx + 1)">{{ idx + 1 }}</span>
+              <td class="sticky left-0 z-10 w-12 min-w-[48px] max-w-[48px] bg-surface py-3.5 pl-5 pr-2 text-xs font-medium tabular-nums text-muted transition-colors duration-150 group-hover:bg-elevated">
+                {{ idx + 1 }}
               </td>
-              <td class="sticky left-12 z-10 bg-surface py-3 pr-4">
+              <td class="sticky left-12 z-10 bg-surface py-3.5 pr-4 transition-colors duration-150 group-hover:bg-elevated">
                 <NuxtLink
                   :to="`/players/${row.player.documentId}`"
                   class="block truncate font-semibold text-ink transition-colors hover:text-accent"
                 >
                   {{ row.player.name }}
+                  <span
+                    v-if="getDistinctNickname(row.player.name, row.player.nickname)"
+                    class="font-normal text-muted"
+                  >
+                    / {{ getDistinctNickname(row.player.name, row.player.nickname) }}
+                  </span>
                 </NuxtLink>
-                <div v-if="row.player.nickname" class="truncate text-xs text-muted">
-                  {{ row.player.nickname }}
-                </div>
               </td>
-              <td v-for="r in roundNumbers" :key="r" class="px-1.5 py-2.5 text-center">
+              <td v-for="r in roundNumbers" :key="r" class="px-2 py-3 text-center">
                 <span
                   v-if="row.byRound[r]"
-                  class="inline-flex h-8 min-w-[3.25rem] flex-col items-center justify-center rounded-md border px-1.5 text-[11px] font-bold leading-none tabular-nums"
-                  :class="resultBadgeClass(row.byRound[r].result)"
+                  class="inline-flex h-7 min-w-[3.75rem] items-center justify-center rounded-md border px-2.5 text-xs font-semibold tabular-nums whitespace-nowrap"
+                  :class="resultPillClass(row.byRound[r].result)"
                   :title="row.byRound[r].opponent_name ? `vs ${row.byRound[r].opponent_name}` : row.byRound[r].note || ''"
                 >
-                  <span>{{ resultLabel(row.byRound[r].result) }}</span>
-                  <span class="mt-0.5 text-[10px] font-medium opacity-80">
-                    +{{ formatPoints(row.byRound[r].points) }}
-                  </span>
+                  {{ formatScoreFixed(row.byRound[r].points) }} {{ resultLabel(row.byRound[r].result) }}
                 </span>
-                <span v-else class="text-xs text-muted/40">—</span>
+                <span v-else class="text-xs text-muted/75">—</span>
               </td>
-              <td class="px-3 py-3 text-right text-xs font-medium tabular-nums whitespace-nowrap">
-                <span class="text-win">{{ row.wins }}</span>
-                <span class="mx-0.5 text-muted/50">–</span>
-                <span class="text-draw">{{ row.draws }}</span>
-                <span class="mx-0.5 text-muted/50">–</span>
-                <span class="text-loss">{{ row.losses }}</span>
+              <td v-if="showBonusColumn" class="px-3 py-3.5 text-center text-xs font-medium tabular-nums whitespace-nowrap">
+                <span v-if="row.bonus > 0" class="text-ink-soft">+{{ formatScoreFixed(row.bonus) }}</span>
+                <span v-else class="text-muted">--</span>
               </td>
-              <td v-if="showBonusColumn" class="px-3 py-3 text-right text-xs font-semibold tabular-nums whitespace-nowrap">
-                <span v-if="row.bonus > 0" class="text-accent">+{{ formatPoints(row.bonus) }}</span>
-                <span v-else class="text-muted/50">—</span>
-              </td>
-              <td
-                class="py-3 pl-3 pr-4 text-right font-display text-xl font-bold tabular-nums whitespace-nowrap"
-                :class="idx === 0 ? 'text-gold' : 'text-ink'"
-              >
-                {{ formatPoints(row.grandTotal) }}
+              <td class="py-3.5 pl-3 pr-5 text-right font-bold tabular-nums text-gold whitespace-nowrap">
+                {{ formatScoreFixed(row.grandTotal) }}
               </td>
             </tr>
           </tbody>
@@ -108,19 +106,36 @@
           </button>
         </div>
 
-        <button
-          type="button"
-          class="mahado-btn-primary"
-          :disabled="saving || players.length === 0"
-          @click="emitSave"
-        >
-          <Save class="h-4 w-4" />
-          {{ saving ? 'Đang lưu…' : 'Lưu hàng loạt' }}
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <Search
+              class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+            />
+            <input
+              v-model="playerSearch"
+              type="text"
+              placeholder="Tìm người chơi…"
+              class="mahado-input w-44 py-1.5 pl-8 text-xs sm:w-52"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="mahado-btn-primary"
+            :disabled="saving || players.length === 0"
+            @click="emitSave"
+          >
+            <Save class="h-4 w-4" />
+            {{ saving ? 'Đang lưu…' : 'Lưu hàng loạt' }}
+          </button>
+        </div>
       </div>
 
       <div v-if="players.length === 0" class="px-4 py-14 text-center text-sm text-muted">
         Chưa có người chơi. Thêm người chơi ở tab "Người chơi" trước.
+      </div>
+      <div v-else-if="filteredPlayers.length === 0" class="px-4 py-12 text-center text-sm text-muted">
+        Không tìm thấy người chơi khớp "{{ playerSearch }}".
       </div>
 
       <!-- Single round detailed editor -->
@@ -136,10 +151,15 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="player in players" :key="player.documentId">
+            <tr v-for="player in filteredPlayers" :key="player.documentId">
               <td class="py-2.5 pl-4 pr-3">
                 <div class="font-medium text-ink">{{ player.name }}</div>
-                <div v-if="player.nickname" class="text-xs text-muted">{{ player.nickname }}</div>
+                <div
+                  v-if="getDistinctNickname(player.name, player.nickname)"
+                  class="text-xs text-muted"
+                >
+                  {{ getDistinctNickname(player.name, player.nickname) }}
+                </div>
               </td>
               <td class="px-3 py-2.5">
                 <div class="mahado-segment">
@@ -204,10 +224,15 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="player in players" :key="player.documentId">
+            <tr v-for="player in filteredPlayers" :key="player.documentId">
               <td class="sticky left-0 z-10 bg-surface py-2.5 pl-4 pr-3">
                 <div class="font-medium text-ink">{{ player.name }}</div>
-                <div v-if="player.nickname" class="text-xs text-muted">{{ player.nickname }}</div>
+                <div
+                  v-if="getDistinctNickname(player.name, player.nickname)"
+                  class="text-xs text-muted"
+                >
+                  {{ getDistinctNickname(player.name, player.nickname) }}
+                </div>
               </td>
               <td v-for="r in editRoundNumbers" :key="r" class="px-1.5 py-2 align-middle">
                 <div class="flex flex-col gap-1">
@@ -233,8 +258,8 @@
                   />
                 </div>
               </td>
-              <td class="py-2.5 pl-3 pr-4 text-right font-display text-xl font-bold tabular-nums text-ink">
-                {{ formatPoints(playerDraftTotal(player.documentId)) }}
+              <td class="py-2.5 pl-3 pr-4 text-right font-bold tabular-nums text-gold">
+                {{ formatScoreFixed(playerDraftTotal(player.documentId)) }}
               </td>
             </tr>
           </tbody>
@@ -245,7 +270,7 @@
 </template>
 
 <script setup lang="ts">
-import { Plus, Save } from 'lucide-vue-next';
+import { Plus, Save, Search } from 'lucide-vue-next';
 import type {
   MatchResult,
   Player,
@@ -253,7 +278,12 @@ import type {
   ScoringRule,
   TournamentStatus,
 } from '~/types';
-import { defaultPointsForResult, formatPoints, resultLabel } from '~/utils/format';
+import {
+  defaultPointsForResult,
+  formatScoreFixed,
+  getDistinctNickname,
+  resultLabel,
+} from '~/utils/format';
 
 interface DraftCell {
   result: MatchResult | '';
@@ -288,7 +318,7 @@ const emit = defineEmits<{
     payload: Array<{
       playerId: string;
       round_number: number;
-      result: MatchResult;
+      result: MatchResult | null;
       points: number;
       opponent_name: string | null;
       note: string | null;
@@ -296,7 +326,8 @@ const emit = defineEmits<{
   ];
 }>();
 
-const resultOptions: Array<{ value: MatchResult; label: string; activeClass: string }> = [
+const resultOptions: Array<{ value: MatchResult | ''; label: string; activeClass: string }> = [
+  { value: '', label: '—', activeClass: 'bg-elevated text-ink' },
   { value: 'win', label: 'Win', activeClass: 'bg-win/15 text-win' },
   { value: 'draw', label: 'Draw', activeClass: 'bg-draw/15 text-draw' },
   { value: 'loss', label: 'Loss', activeClass: 'bg-loss/15 text-loss' },
@@ -304,7 +335,6 @@ const resultOptions: Array<{ value: MatchResult; label: string; activeClass: str
 ];
 
 const showBonusColumn = computed(() => {
-  if (props.tournamentStatus !== 'completed') return false;
   return (
     Number(props.scoringRule?.top4_bonus || 0) > 0 ||
     Number(props.scoringRule?.top8_bonus || 0) > 0
@@ -373,20 +403,28 @@ const rows = computed(() => {
       if (placement <= 4 && top4Bonus > 0) bonus = top4Bonus;
       else if (placement <= 8 && top8Bonus > 0) bonus = top8Bonus;
     }
+
+    const grandTotal = Math.round((row.total + bonus) * 100) / 100;
+
     return {
       ...row,
       bonus: Math.round(bonus * 100) / 100,
-      grandTotal: Math.round((row.total + bonus) * 100) / 100,
+      grandTotal,
     };
   });
 });
 
-function rankTextClass(rank: number) {
-  if (rank === 1) return 'text-gold';
-  if (rank === 2) return 'text-silver';
-  if (rank === 3) return 'text-bronze';
-  return 'text-muted';
-}
+const playerSearch = ref('');
+const filteredPlayers = computed(() => {
+  const q = playerSearch.value.trim().toLowerCase();
+  if (!q) return props.players;
+  return props.players.filter(
+    (p) =>
+      p.name.toLowerCase().includes(q) ||
+      (p.nickname || '').toLowerCase().includes(q) ||
+      (p.challonge_username || '').toLowerCase().includes(q)
+  );
+});
 
 const extraRounds = ref(0);
 const viewRound = ref<'all' | number>('all');
@@ -441,10 +479,10 @@ function markDirty(playerId: string, round: number) {
   getDraft(playerId, round).dirty = true;
 }
 
-function setResult(playerId: string, round: number, result: MatchResult) {
+function setResult(playerId: string, round: number, result: MatchResult | '') {
   const cell = getDraft(playerId, round);
   cell.result = result;
-  cell.points = defaultPointsForResult(result, props.scoringRule);
+  cell.points = result ? defaultPointsForResult(result, props.scoringRule) : 0;
   cell.dirty = true;
 }
 
@@ -454,11 +492,10 @@ function onGridResultChange(playerId: string, round: number, event: Event) {
   cell.result = val;
   if (val) {
     cell.points = defaultPointsForResult(val, props.scoringRule);
-    cell.dirty = true;
   } else {
     cell.points = 0;
-    cell.dirty = false;
   }
+  cell.dirty = true;
 }
 
 function addRound() {
@@ -478,7 +515,7 @@ function emitSave() {
   const items: Array<{
     playerId: string;
     round_number: number;
-    result: MatchResult;
+    result: MatchResult | null;
     points: number;
     opponent_name: string | null;
     note: string | null;
@@ -487,12 +524,12 @@ function emitSave() {
   for (const player of props.players) {
     for (const r of editRoundNumbers.value) {
       const cell = drafts[cellKey(player.documentId, r)];
-      if (!cell || !cell.result) continue;
+      if (!cell || !cell.dirty) continue;
       items.push({
         playerId: player.documentId,
         round_number: r,
-        result: cell.result,
-        points: Number(cell.points || 0),
+        result: cell.result || null,
+        points: cell.result ? Number(cell.points || 0) : 0,
         opponent_name: cell.opponent_name.trim() || null,
         note: cell.note.trim() || null,
       });
@@ -502,16 +539,16 @@ function emitSave() {
   emit('save', items);
 }
 
-function resultBadgeClass(result: MatchResult) {
+function resultPillClass(result: MatchResult) {
   switch (result) {
     case 'win':
-      return 'border-win/30 bg-win/10 text-win';
+      return 'border-win/40 bg-win/15 text-win';
     case 'draw':
-      return 'border-draw/30 bg-draw/10 text-draw';
+      return 'border-line-strong bg-elevated text-ink-soft';
     case 'bye':
-      return 'border-accent/30 bg-accent/10 text-accent';
+      return 'border-accent/40 bg-accent/15 text-accent';
     default:
-      return 'border-loss/25 bg-loss/10 text-loss';
+      return 'border-loss/35 bg-loss/15 text-loss';
   }
 }
 
