@@ -274,3 +274,148 @@ describe('Season auto-jump calendar view integration contracts (pages/calendar.v
     }
   });
 });
+
+describe('Calendar Drag-to-Move, Tap-to-Move & Delete/Unschedule contracts', () => {
+  it('CalendarGrid.vue gates drag-and-drop, chip quick-delete, and Tap-to-Move banner behind isAdmin', () => {
+    const grid = readFrontend('components/calendar/CalendarGrid.vue');
+
+    assert.match(grid, /id="calendar-grid"/);
+    assert.match(grid, /DRAG_MIME\s*=\s*'application\/x-mahado-tournament'/);
+
+    // Chip draggable & drag handlers gated behind isAdmin && !movingTournamentId && !actionsDisabled
+    assert.match(grid, /:draggable="isAdmin && !movingTournamentId && !actionsDisabled"/);
+    assert.match(
+      grid,
+      /canInteract\s*=\s*computed\(\s*\(\)\s*=>\s*props\.isAdmin && !props\.movingTournamentId && !props\.actionsDisabled\s*\)/
+    );
+    assert.match(
+      grid,
+      /function handleChipDragStart[\s\S]*?if \(!canInteract\.value\)\s*\{\s*event\.preventDefault\(\);\s*return;\s*\}/
+    );
+    assert.match(
+      grid,
+      /function hasTournamentDragPayload\(event: DragEvent\)[\s\S]*?draggedTournament\.value[\s\S]*?includes\(DRAG_MIME\)/
+    );
+    assert.match(grid, /event\.dataTransfer\.setData\(\s*DRAG_MIME,\s*JSON\.stringify\(/);
+    assert.match(grid, /event\.dataTransfer\.setData\('text\/plain',\s*item\.documentId\)/);
+
+    // Drop target evaluation precedes selected & adjacent-month styles, and drop ignores same-day
+    assert.match(
+      grid,
+      /function cellClasses\(cell: CalendarDayCell\)[\s\S]*?if \(isDropTargetCell\(cell\.dateKey\)\)[\s\S]*?const isSelected =/
+    );
+    assert.match(
+      grid,
+      /function handleCellDrop[\s\S]*?const resolvedSourceDateKey = sourceDateKey \|\| toVnDateKey\(foundTournament\.start_date\);\s*if \(resolvedSourceDateKey === targetDateKey\)\s*\{\s*return;\s*\}\s*emit\('move-tournament'/
+    );
+
+    // Chip quick-delete X button gated behind v-if="isAdmin"
+    assert.match(
+      grid,
+      /<button\s+v-if="isAdmin"\s+type="button"\s+draggable="false"[\s\S]*?@click\.stop="emit\('delete-tournament', item\)"[\s\S]*?<X\s/
+    );
+
+    // Tap-to-Move banner & mobile-safe truncation/wrapping
+    assert.match(
+      grid,
+      /v-if="isAdmin && moveTargetTournament"[\s\S]*?flex flex-wrap items-center justify-between[\s\S]*?min-w-0 truncate[\s\S]*?moveTargetTournament\.name[\s\S]*?@click="emit\('cancel-move-mode'\)"/
+    );
+    assert.match(
+      grid,
+      /function handleCellClick\(dateKey: string\)[\s\S]*?if \(props\.isAdmin && props\.moveTargetTournament\)[\s\S]*?if \(currentSourceKey === dateKey\)\s*\{\s*emit\('cancel-move-mode'\);\s*return;\s*\}\s*emit\('move-tournament'/
+    );
+  });
+
+  it('CalendarDayPanel.vue gates card dragging and start-move button behind isAdmin', () => {
+    const panel = readFrontend('components/calendar/CalendarDayPanel.vue');
+
+    assert.match(panel, /:draggable="isAdmin && !movingTournamentId && !actionsDisabled"/);
+    assert.match(panel, /@dragstart="handleCardDragStart\(item, \$event\)"/);
+    assert.match(
+      panel,
+      /function handleCardDragStart[\s\S]*?if \(!canInteract\.value\)\s*\{\s*event\.preventDefault\(\);\s*return;\s*\}/
+    );
+    assert.match(panel, /event\.dataTransfer\.setData\(\s*DRAG_MIME/);
+    assert.match(panel, /event\.dataTransfer\.setData\('text\/plain',\s*item\.documentId\)/);
+
+    // Inner links are not independently dragged
+    assert.match(panel, /<a[\s\S]*?draggable="false"/);
+    assert.match(panel, /<NuxtLink[\s\S]*?draggable="false"/);
+
+    // start-move ("Chuyển ngày" / ArrowRightLeft) gated behind v-if="isAdmin" alongside edit & delete
+    assert.match(
+      panel,
+      /<div v-if="isAdmin"[\s\S]*?aria-label="Chuyển ngày giải đấu"[\s\S]*?@click="emit\('start-move', item\)"[\s\S]*?<ArrowRightLeft[\s\S]*?@click="emit\('edit', item\)"[\s\S]*?<Pencil[\s\S]*?@click="emit\('delete', item\)"[\s\S]*?<Trash2/
+    );
+  });
+
+  it('pages/calendar.vue enforces RBAC, optimistic move rollback vs post-commit sync, unschedule, and concurrent mutation guards', () => {
+    const page = readFrontend('pages/calendar.vue');
+
+    // Concurrent guard wiring
+    assert.match(
+      page,
+      /isMutatingCalendar\s*=\s*computed\(\(\)\s*=>\s*Boolean\(movingTournamentId\.value \|\| deleting\.value \|\| savingModal\.value\)\s*\)/
+    );
+    assert.match(page, /<CalendarGrid[\s\S]*?:actions-disabled="isMutatingCalendar"[\s\S]*?@move-tournament="handleMoveTournament"[\s\S]*?@delete-tournament="requestDelete"[\s\S]*?@cancel-move-mode="cancelMoveMode"/);
+    assert.match(page, /<CalendarDayPanel[\s\S]*?:actions-disabled="isMutatingCalendar"[\s\S]*?@start-move="startMoveMode"/);
+
+    for (const guardedFn of [
+      /function openCreateModal[\s\S]*?if \(!auth\.isAdmin\) return;\s*if \(isMutatingCalendar\.value\) return;/,
+      /function openEditModal[\s\S]*?if \(!auth\.isAdmin\) return;\s*if \(isMutatingCalendar\.value\) return;/,
+      /function requestDelete[\s\S]*?if \(!auth\.isAdmin\) return;\s*if \(isMutatingCalendar\.value\) return;/,
+      /function startMoveMode[\s\S]*?if \(!auth\.isAdmin\) return;\s*if \(isMutatingCalendar\.value\) return;/,
+      /async function handleMoveTournament[\s\S]*?if \(!auth\.isAdmin\) return;\s*if \(isMutatingCalendar\.value\) return;/,
+    ]) {
+      assert.match(page, guardedFn);
+    }
+
+    // handleMoveTournament: optimistic patch, separated Step 1 rollback (originSeasonId check) vs Step 2 markAllStale + ensureTournaments
+    assert.match(
+      page,
+      /async function handleMoveTournament[\s\S]*?isSameVnDate\(tournament\.start_date,\s*targetDateKey\)[\s\S]*?computeMovedTournamentStartDate\([\s\S]*?dataStore\.patchCachedTournamentStartDate\(tournament\.documentId,\s*nextStartDate\)[\s\S]*?await api\.updateTournament\(tournament\.documentId,\s*\{\s*start_date:\s*nextStartDate,?\s*\}\)[\s\S]*?catch \(err\)[\s\S]*?dataStore\.patchCachedTournamentStartDate\(tournament\.documentId,\s*prevStartDate\)[\s\S]*?if \(activeSeasonId\.value === originSeasonId\)[\s\S]*?selectedDateKey\.value = prevSelectedDateKey[\s\S]*?return;[\s\S]*?dataStore\.markAllStale\(\)[\s\S]*?await dataStore\.ensureTournaments\(originSeasonId,\s*\{\s*force:\s*true\s*\}\)/
+    );
+
+    // confirmUnschedule & confirmDelete & modal buttons
+    assert.match(
+      page,
+      /async function confirmUnschedule[\s\S]*?if \(!auth\.isAdmin \|\| !deleteTarget\.value\) return;[\s\S]*?await api\.updateTournament\(target\.documentId,\s*\{\s*start_date:\s*null\s*\}\)[\s\S]*?dataStore\.invalidateAll\(\);\s*await dataStore\.ensureTournaments\(/
+    );
+    assert.match(
+      page,
+      /v-if="auth\.isAdmin && deleteTarget"[\s\S]*?max-h-\[92dvh\][\s\S]*?deleteTarget\.round_scores\?\.length[\s\S]*?@click="closeDeleteModal"[\s\S]*?@click="confirmUnschedule"[\s\S]*?Gỡ khỏi ngày[\s\S]*?@click="confirmDelete"[\s\S]*?Xác nhận xóa/
+    );
+
+    // Escape key only clears moveModeTournament when no modal is open
+    assert.match(
+      page,
+      /function handleKeyDown[\s\S]*?modalOpen\.value \|\|[\s\S]*?deleteTarget\.value \|\|[\s\S]*?importModalOpen\.value \|\|[\s\S]*?exportModalOpen\.value[\s\S]*?if \(moveModeTournament\.value\)\s*\{\s*cancelMoveMode\(\);\s*\}/
+    );
+  });
+
+  it('stores/tournamentData.ts & composables/useApi.ts support optimistic start_date patching, non-wiping stale marking, and nullable start_date updates', () => {
+    const store = readFrontend('stores/tournamentData.ts');
+    const api = readFrontend('composables/useApi.ts');
+
+    assert.match(
+      store,
+      /function patchCachedTournamentStartDate\(documentId: string, startDate: string \| null\): void[\s\S]*?tournamentsBySeason\.value\[key\] = nextList[\s\S]*?tournamentDetailById\.value\[documentId\]/
+    );
+    assert.match(
+      store,
+      /function markAllStale\(\): void[\s\S]*?staleLeaderboardKeys\.add\(k\)[\s\S]*?staleTournamentsKeys\.add\(k\)/
+    );
+    // markAllStale must NOT wipe tournamentsBySeason.value
+    const markAllStaleBody = store.match(
+      /function markAllStale\(\): void\s*\{([\s\S]*?)\n  \}/
+    );
+    assert.ok(markAllStaleBody, 'expected markAllStale implementation');
+    assert.doesNotMatch(markAllStaleBody[1], /tournamentsBySeason\.value\s*=\s*\{\}/);
+
+    assert.match(store, /patchCachedTournamentStartDate,\s*markAllStale,\s*invalidateAll/);
+    assert.match(
+      api,
+      /function updateTournament\([\s\S]*?start_date:\s*string \| null;/
+    );
+  });
+});

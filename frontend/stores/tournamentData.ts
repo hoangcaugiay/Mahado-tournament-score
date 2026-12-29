@@ -237,6 +237,42 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     return promise;
   }
 
+  function patchCachedTournamentStartDate(documentId: string, startDate: string | null): void {
+    for (const key of Object.keys(tournamentsBySeason.value)) {
+      const list = tournamentsBySeason.value[key];
+      if (!list) continue;
+      let updated = false;
+      const nextList = list.map((t) => {
+        if (t.documentId !== documentId) return t;
+        updated = true;
+        return { ...t, start_date: startDate };
+      });
+      if (updated) {
+        tournamentsBySeason.value[key] = nextList;
+      }
+    }
+
+    const cachedDetail = tournamentDetailById.value[documentId];
+    if (cachedDetail) {
+      tournamentDetailById.value[documentId] = {
+        ...cachedDetail,
+        tournament: { ...cachedDetail.tournament, start_date: startDate },
+      };
+    }
+  }
+
+  function markAllStale(): void {
+    for (const k of inflightLeaderboard.keys()) nextToken(leaderboardTokens, k);
+    for (const k of inflightTournaments.keys()) nextToken(tournamentsTokens, k);
+    for (const k of inflightDetail.keys()) nextToken(detailTokens, k);
+    for (const k of inflightPlayer.keys()) nextToken(playerTokens, k);
+
+    for (const k of Object.keys(leaderboardBySeason.value)) staleLeaderboardKeys.add(k);
+    for (const k of Object.keys(tournamentsBySeason.value)) staleTournamentsKeys.add(k);
+    for (const k of Object.keys(tournamentDetailById.value)) staleDetailKeys.add(k);
+    for (const k of Object.keys(playerHistoryById.value)) stalePlayerKeys.add(k);
+  }
+
   function invalidateAll() {
     for (const k of inflightLeaderboard.keys()) nextToken(leaderboardTokens, k);
     for (const k of inflightTournaments.keys()) nextToken(tournamentsTokens, k);
@@ -339,6 +375,8 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     ensureTournaments,
     ensureTournamentDetail,
     ensurePlayerHistory,
+    patchCachedTournamentStartDate,
+    markAllStale,
     invalidateAll,
     checkForUpdates,
   };

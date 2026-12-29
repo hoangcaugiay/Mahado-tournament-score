@@ -6,6 +6,8 @@ import {
   toVnDateKey,
   toVnTimeString,
   fromVnDateAndTime,
+  isSameVnDate,
+  computeMovedTournamentStartDate,
   getVnTodayDateKey,
   getVnCurrentYearMonth,
   formatVnFullDate,
@@ -778,5 +780,252 @@ describe('Season auto-jump calendar view (UTC+7)', () => {
         jumpedToSeasonStart: true,
       });
     });
+  });
+});
+
+describe('Calendar drag/move helpers: isSameVnDate & computeMovedTournamentStartDate', () => {
+  describe('isSameVnDate', () => {
+    const cases: Array<{
+      label: string;
+      currentStartDate: string | null | undefined;
+      targetDateKey: string;
+      expected: boolean;
+    }> = [
+      {
+        label: 'returns true for same VN date with UTC Z string',
+        currentStartDate: '2026-12-15T13:00:00.000Z', // 20:00 VN
+        targetDateKey: '2026-12-15',
+        expected: true,
+      },
+      {
+        label: 'returns true across 00:00 UTC+7 boundary when UTC date is previous day',
+        currentStartDate: '2026-12-28T17:00:00.000Z', // 2026-12-29 00:00 VN
+        targetDateKey: '2026-12-29',
+        expected: true,
+      },
+      {
+        label: 'returns false for UTC date when 00:00 VN rolls to next day',
+        currentStartDate: '2026-12-28T17:00:00.000Z', // 2026-12-29 00:00 VN
+        targetDateKey: '2026-12-28',
+        expected: false,
+      },
+      {
+        label: 'returns true across 23:59 UTC+7 boundary and trims targetDateKey',
+        currentStartDate: '2026-12-28T16:59:00.000Z', // 2026-12-28 23:59 VN
+        targetDateKey: ' 2026-12-28 ',
+        expected: true,
+      },
+      {
+        label: 'returns true for explicit +07:00 ISO string',
+        currentStartDate: '2026-12-31T23:30:00+07:00',
+        targetDateKey: '2026-12-31',
+        expected: true,
+      },
+      {
+        label: 'returns false for different VN dates',
+        currentStartDate: '2026-12-31T17:00:00.000Z', // 2027-01-01 00:00 VN
+        targetDateKey: '2026-12-31',
+        expected: false,
+      },
+      {
+        label: 'returns false when currentStartDate is null, undefined, empty, or invalid',
+        currentStartDate: null,
+        targetDateKey: '2026-12-15',
+        expected: false,
+      },
+      {
+        label: 'returns false when currentStartDate is undefined',
+        currentStartDate: undefined,
+        targetDateKey: '2026-12-15',
+        expected: false,
+      },
+      {
+        label: 'returns false when currentStartDate is invalid string',
+        currentStartDate: 'not-a-date',
+        targetDateKey: '2026-12-15',
+        expected: false,
+      },
+      {
+        label: 'returns false when targetDateKey is invalid calendar date or malformed',
+        currentStartDate: '2026-02-28T12:00:00.000Z',
+        targetDateKey: '2026-02-29',
+        expected: false,
+      },
+      {
+        label: 'returns false when targetDateKey is empty',
+        currentStartDate: '2026-12-15T12:00:00.000Z',
+        targetDateKey: '',
+        expected: false,
+      },
+    ];
+
+    for (const tc of cases) {
+      it(tc.label, () => {
+        assert.equal(isSameVnDate(tc.currentStartDate, tc.targetDateKey), tc.expected);
+      });
+    }
+  });
+
+  describe('computeMovedTournamentStartDate', () => {
+    const validCases: Array<{
+      label: string;
+      currentStartDate: string | null | undefined;
+      targetDateKey: string;
+      fallbackTime?: string;
+      expectedIso: string;
+      expectedVnDate: string;
+      expectedVnTime: string;
+    }> = [
+      {
+        label: 'preserves UTC+7 wall-clock time-of-day on normal move',
+        currentStartDate: '2026-12-15T12:30:00.000Z', // 19:30 VN
+        targetDateKey: '2026-12-20',
+        expectedIso: '2026-12-20T12:30:00.000Z',
+        expectedVnDate: '2026-12-20',
+        expectedVnTime: '19:30',
+      },
+      {
+        label: 'preserves explicit +07:00 wall-clock time-of-day',
+        currentStartDate: '2026-12-10T18:45:00+07:00',
+        targetDateKey: '2026-12-12',
+        expectedIso: '2026-12-12T11:45:00.000Z',
+        expectedVnDate: '2026-12-12',
+        expectedVnTime: '18:45',
+      },
+      {
+        label: 'preserves 00:00 UTC+7 boundary where UTC date is previous day',
+        currentStartDate: '2026-12-28T17:00:00.000Z', // 2026-12-29 00:00 VN
+        targetDateKey: '2026-12-30',
+        expectedIso: '2026-12-29T17:00:00.000Z',
+        expectedVnDate: '2026-12-30',
+        expectedVnTime: '00:00',
+      },
+      {
+        label: 'preserves 23:59 UTC+7 boundary',
+        currentStartDate: '2026-12-28T16:59:00.000Z', // 2026-12-28 23:59 VN
+        targetDateKey: '2026-12-29',
+        expectedIso: '2026-12-29T16:59:00.000Z',
+        expectedVnDate: '2026-12-29',
+        expectedVnTime: '23:59',
+      },
+      {
+        label: 'handles leap year 2024-02-29 -> 2024-03-01 preserving time',
+        currentStartDate: '2024-02-29T12:15:00.000Z', // 19:15 VN
+        targetDateKey: '2024-03-01',
+        expectedIso: '2024-03-01T12:15:00.000Z',
+        expectedVnDate: '2024-03-01',
+        expectedVnTime: '19:15',
+      },
+      {
+        label: 'handles leap day 2024-02-29 -> 2026-03-01',
+        currentStartDate: '2024-02-29T17:00:00.000Z', // 2024-03-01 00:00 VN
+        targetDateKey: '2026-03-01',
+        expectedIso: '2026-02-28T17:00:00.000Z',
+        expectedVnDate: '2026-03-01',
+        expectedVnTime: '00:00',
+      },
+      {
+        label: 'handles New Year rollover 2026-12-31 -> 2027-01-01 at 00:00 VN',
+        currentStartDate: '2026-12-30T17:00:00.000Z', // 2026-12-31 00:00 VN
+        targetDateKey: '2027-01-01',
+        expectedIso: '2026-12-31T17:00:00.000Z',
+        expectedVnDate: '2027-01-01',
+        expectedVnTime: '00:00',
+      },
+      {
+        label: 'handles reverse New Year rollover 2027-01-01 -> 2026-12-31 at 23:59 VN',
+        currentStartDate: '2027-01-01T16:59:00.000Z', // 2027-01-01 23:59 VN
+        targetDateKey: '2026-12-31',
+        expectedIso: '2026-12-31T16:59:00.000Z',
+        expectedVnDate: '2026-12-31',
+        expectedVnTime: '23:59',
+      },
+      {
+        label: 'falls back to default 20:00 VN when currentStartDate is null',
+        currentStartDate: null,
+        targetDateKey: '2026-12-22',
+        expectedIso: '2026-12-22T13:00:00.000Z',
+        expectedVnDate: '2026-12-22',
+        expectedVnTime: '20:00',
+      },
+      {
+        label: 'falls back to default 20:00 VN when currentStartDate is undefined or invalid',
+        currentStartDate: 'invalid-iso',
+        targetDateKey: '2026-12-22',
+        expectedIso: '2026-12-22T13:00:00.000Z',
+        expectedVnDate: '2026-12-22',
+        expectedVnTime: '20:00',
+      },
+      {
+        label: 'falls back to custom fallbackTime when currentStartDate is missing',
+        currentStartDate: '',
+        targetDateKey: '2026-12-22',
+        fallbackTime: '18:30',
+        expectedIso: '2026-12-22T11:30:00.000Z',
+        expectedVnDate: '2026-12-22',
+        expectedVnTime: '18:30',
+      },
+    ];
+
+    for (const tc of validCases) {
+      it(tc.label, () => {
+        const result = computeMovedTournamentStartDate(
+          tc.currentStartDate,
+          tc.targetDateKey,
+          tc.fallbackTime
+        );
+        assert.equal(result, tc.expectedIso);
+        assert.equal(toVnDateKey(result), tc.expectedVnDate);
+        assert.equal(toVnTimeString(result), tc.expectedVnTime);
+      });
+    }
+
+    const invalidCases: Array<{
+      label: string;
+      currentStartDate: string | null | undefined;
+      targetDateKey: string;
+      fallbackTime?: string;
+    }> = [
+      {
+        label: 'returns null for non-leap Feb 29 targetDateKey',
+        currentStartDate: '2026-12-15T12:00:00.000Z',
+        targetDateKey: '2026-02-29',
+      },
+      {
+        label: 'returns null for out-of-range month targetDateKey',
+        currentStartDate: '2026-12-15T12:00:00.000Z',
+        targetDateKey: '2026-13-01',
+      },
+      {
+        label: 'returns null for empty or malformed targetDateKey',
+        currentStartDate: '2026-12-15T12:00:00.000Z',
+        targetDateKey: '2026/12/20',
+      },
+      {
+        label: 'returns null when fallbackTime is invalid and currentStartDate is null',
+        currentStartDate: null,
+        targetDateKey: '2026-12-22',
+        fallbackTime: '25:00',
+      },
+      {
+        label: 'returns null when fallbackTime lacks leading zero and currentStartDate is invalid',
+        currentStartDate: 'bad-iso',
+        targetDateKey: '2026-12-22',
+        fallbackTime: '9:00',
+      },
+    ];
+
+    for (const tc of invalidCases) {
+      it(tc.label, () => {
+        assert.equal(
+          computeMovedTournamentStartDate(
+            tc.currentStartDate,
+            tc.targetDateKey,
+            tc.fallbackTime
+          ),
+          null
+        );
+      });
+    }
   });
 });

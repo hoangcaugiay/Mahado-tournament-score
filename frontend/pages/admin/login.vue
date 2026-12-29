@@ -1,16 +1,16 @@
 <template>
-  <div class="mx-auto max-w-sm py-12 sm:py-20">
+  <div class="mx-auto max-w-sm py-6 sm:py-20">
     <div class="mb-6 space-y-1.5 text-center">
       <div class="font-display text-xs font-bold uppercase tracking-[0.16em] text-accent">
         Mahado Admin
       </div>
-      <h1 class="mahado-display-title">Đăng nhập quản trị</h1>
+      <h1 class="mahado-display-title break-words">Đăng nhập quản trị</h1>
       <p class="pt-1 text-sm text-muted">
         Dành cho Admin quản lý mùa giải, giải đấu và điểm số.
       </p>
     </div>
 
-    <div class="mahado-card p-6">
+    <div class="mahado-card p-4 sm:p-6">
       <div
         v-if="errorMsg"
         class="mb-4 flex items-start gap-2 rounded-lg border border-loss/30 bg-loss/10 px-3.5 py-2.5 text-sm text-loss"

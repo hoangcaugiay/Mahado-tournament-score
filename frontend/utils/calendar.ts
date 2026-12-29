@@ -121,6 +121,40 @@ export function toVnTimeString(iso?: string | null): string {
   return parseIsoToVnParts(iso)?.time ?? '';
 }
 
+export function isSameVnDate(
+  currentStartDate: string | null | undefined,
+  targetDateKey: string
+): boolean {
+  const parsedTarget = parseDateKey(targetDateKey);
+  if (!parsedTarget) return false;
+
+  const currentDateKey = toVnDateKey(currentStartDate);
+  if (!currentDateKey) return false;
+
+  return (
+    currentDateKey ===
+    formatDateKey(parsedTarget.year, parsedTarget.month, parsedTarget.day)
+  );
+}
+
+export function computeMovedTournamentStartDate(
+  currentStartDate: string | null | undefined,
+  targetDateKey: string,
+  fallbackTime = '20:00'
+): string | null {
+  const parsedTarget = parseDateKey(targetDateKey);
+  if (!parsedTarget) return null;
+
+  const normalizedTargetKey = formatDateKey(
+    parsedTarget.year,
+    parsedTarget.month,
+    parsedTarget.day
+  );
+  const currentParts = parseIsoToVnParts(currentStartDate);
+  const timeStr = currentParts?.time ?? fallbackTime;
+  return fromVnDateAndTime(normalizedTargetKey, timeStr);
+}
+
 export function fromVnDateAndTime(dateKey: string, timeStr: string): string | null {
   const parsedDate = parseDateKey(dateKey);
   if (!parsedDate) return null;

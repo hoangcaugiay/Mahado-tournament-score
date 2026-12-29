@@ -29,11 +29,11 @@
       <!-- Challonge-inspired Header Card -->
       <section class="mahado-card overflow-hidden">
         <div class="h-1 w-full bg-orange-500"></div>
-        <div class="space-y-5 p-5 sm:p-6">
+        <div class="space-y-4 p-4 sm:space-y-5 sm:p-6">
           <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="space-y-2">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="mahado-display-title">{{ tournament.name }}</h1>
+            <div class="min-w-0 space-y-2">
+              <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <h1 class="mahado-display-title min-w-0 max-w-full [overflow-wrap:anywhere]">{{ tournament.name }}</h1>
                 <span
                   class="rounded border border-accent/40 bg-accent/15 px-2.5 py-0.5 font-display text-xs font-bold uppercase tracking-wider text-accent"
                 >
@@ -85,7 +85,7 @@
             class="flex flex-col gap-2 rounded-lg border border-accent/35 bg-accent/5 p-3 sm:flex-row sm:items-center"
             @submit.prevent="handleSaveAndSyncChallonge"
           >
-            <div class="relative flex-1">
+            <div class="relative min-w-0 flex-1">
               <Link2 class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <input
                 v-model="challongeLinkInput"
@@ -95,7 +95,7 @@
                 :disabled="syncingChallonge"
               />
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 type="submit"
                 class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-50 dark:text-zinc-950"
@@ -124,38 +124,38 @@
                 : 'border-loss/35 bg-loss/10 text-loss'
             "
           >
-            <span>{{ syncFeedback.message }}</span>
-            <button type="button" class="text-[11px] underline opacity-80 hover:opacity-100" @click="syncFeedback.message = ''">
+            <span class="min-w-0 break-words">{{ syncFeedback.message }}</span>
+            <button type="button" class="shrink-0 text-[11px] underline opacity-80 hover:opacity-100" @click="syncFeedback.message = ''">
               Đóng
             </button>
           </div>
 
           <!-- Metadata grid like Challonge summary panel -->
-          <div class="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-line bg-base/75 p-4 text-xs sm:grid-cols-2 lg:grid-cols-5">
-            <div class="space-y-1">
+          <div class="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-line bg-base/75 p-3 text-xs sm:grid-cols-2 sm:gap-x-6 sm:p-4 lg:grid-cols-5">
+            <div class="min-w-0 space-y-1">
               <div class="font-semibold uppercase tracking-wider text-muted">Trạng thái</div>
               <div><StatusBadge :status="tournament.status" /></div>
             </div>
-            <div class="space-y-1">
+            <div class="min-w-0 space-y-1">
               <div class="font-semibold uppercase tracking-wider text-muted">Người chơi</div>
               <div class="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-ink">
-                <Users class="h-3.5 w-3.5 text-orange-400" />
+                <Users class="h-3.5 w-3.5 shrink-0 text-orange-400" />
                 {{ standings.length }}
               </div>
             </div>
-            <div class="space-y-1">
+            <div class="min-w-0 space-y-1">
               <div class="font-semibold uppercase tracking-wider text-muted">Số Round</div>
               <div class="text-sm font-semibold tabular-nums text-ink">
                 {{ maxRoundCount }} rounds
               </div>
             </div>
-            <div class="space-y-1">
+            <div class="min-w-0 space-y-1">
               <div class="font-semibold uppercase tracking-wider text-muted">Thời gian</div>
-              <div class="text-sm font-medium tabular-nums text-ink-soft">
+              <div class="break-words text-sm font-medium tabular-nums text-ink-soft">
                 {{ tournament.start_date ? formatDateTime(tournament.start_date) : 'Chưa xác định' }}
               </div>
             </div>
-            <div class="col-span-2 space-y-1 sm:col-span-2 lg:col-span-1">
+            <div class="col-span-2 min-w-0 space-y-1 sm:col-span-2 lg:col-span-1">
               <div class="font-semibold uppercase tracking-wider text-muted">Mùa giải</div>
               <div class="truncate text-sm font-medium text-ink-soft">
                 {{ tournament.season?.name || '—' }}
@@ -165,10 +165,10 @@
 
           <!-- View mode tabs (Challonge sidebar style: Bracket / Standings) -->
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-            <div class="flex flex-wrap gap-2 rounded-xl border border-line-strong bg-base p-1.5">
+            <div class="grid w-full grid-cols-1 gap-1.5 rounded-xl border border-line-strong bg-base p-1 min-[380px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-2 sm:p-1.5">
               <button
                 type="button"
-                class="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-all duration-150"
+                class="inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-all duration-150 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
                 :class="
                   viewMode === 'matches'
                     ? 'border-accent bg-accent text-white shadow-sm'
@@ -176,12 +176,12 @@
                 "
                 @click="viewMode = 'matches'"
               >
-                <Swords class="h-4 w-4" />
-                Kết quả vòng đấu
+                <Swords class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span class="text-center">Kết quả vòng đấu</span>
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition-all duration-150"
+                class="inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-all duration-150 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
                 :class="
                   viewMode === 'standings'
                     ? 'border-accent bg-accent text-white shadow-sm'
@@ -189,8 +189,8 @@
                 "
                 @click="viewMode = 'standings'"
               >
-                <LayoutGrid class="h-4 w-4" />
-                Bảng xếp hạng giải
+                <LayoutGrid class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span class="text-center">Bảng xếp hạng giải</span>
               </button>
             </div>
 
@@ -252,8 +252,37 @@
         </section>
 
         <!-- Round Match Cards -->
-        <section v-if="roundsList.length > 0" class="space-y-6">
-          <div v-for="roundBlock in roundsList" :key="roundBlock.roundNumber" class="space-y-3">
+        <section v-if="roundsList.length > 0" class="space-y-5 sm:space-y-6">
+          <div v-if="roundsList.length > 1" class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              class="inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-semibold transition-colors"
+              :class="
+                selectedRound === 'all'
+                  ? 'border-accent/60 bg-accent/15 text-accent'
+                  : 'border-line bg-surface text-muted hover:text-ink'
+              "
+              @click="selectedRound = 'all'"
+            >
+              Tất cả ({{ roundsList.length }})
+            </button>
+            <button
+              v-for="rb in roundsList"
+              :key="`filter-r-${rb.roundNumber}`"
+              type="button"
+              class="inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors"
+              :class="
+                selectedRound === rb.roundNumber
+                  ? 'border-accent/60 bg-accent/15 text-accent'
+                  : 'border-line bg-surface text-muted hover:text-ink'
+              "
+              @click="selectedRound = rb.roundNumber"
+            >
+              R{{ rb.roundNumber }}
+            </button>
+          </div>
+
+          <div v-for="roundBlock in visibleRoundsList" :key="roundBlock.roundNumber" class="space-y-3">
             <div class="flex items-center gap-3">
               <div class="rounded-md border border-line-strong bg-elevated/70 px-3 py-1 font-display text-sm font-bold uppercase tracking-wider text-ink">
                 Round {{ roundBlock.roundNumber }}
@@ -283,12 +312,12 @@
                     <NuxtLink
                       v-if="match.p1.documentId"
                       :to="`/players/${match.p1.documentId}`"
-                      class="truncate text-xs font-semibold transition-colors hover:text-orange-400"
+                      class="min-w-0 flex-1 truncate text-xs font-semibold transition-colors hover:text-orange-400"
                       :class="match.p1.isWinner ? 'text-ink' : 'text-ink-soft'"
                     >
                       {{ match.p1.name }}
                     </NuxtLink>
-                    <span v-else class="truncate text-xs text-muted">{{ match.p1.name }}</span>
+                    <span v-else class="min-w-0 flex-1 truncate text-xs text-muted">{{ match.p1.name }}</span>
 
                     <span
                       class="flex h-6 min-w-[28px] shrink-0 items-center justify-center rounded px-1.5 text-xs font-bold tabular-nums"
@@ -307,12 +336,12 @@
                       <NuxtLink
                         v-if="match.p2.documentId"
                         :to="`/players/${match.p2.documentId}`"
-                        class="truncate text-xs font-semibold transition-colors hover:text-orange-400"
+                        class="min-w-0 flex-1 truncate text-xs font-semibold transition-colors hover:text-orange-400"
                         :class="match.p2.isWinner ? 'text-ink' : 'text-ink-soft'"
                       >
                         {{ match.p2.name }}
                       </NuxtLink>
-                      <span v-else class="truncate text-xs text-muted">{{ match.p2.name }}</span>
+                      <span v-else class="min-w-0 flex-1 truncate text-xs text-muted">{{ match.p2.name }}</span>
 
                       <span
                         class="flex h-6 min-w-[28px] shrink-0 items-center justify-center rounded px-1.5 text-xs font-bold tabular-nums"
@@ -379,6 +408,7 @@ const tournamentId = computed(() => String(route.params.id));
 const fetching = ref(false);
 const errorMsg = ref('');
 const viewMode = ref<'matches' | 'standings'>('matches');
+const selectedRound = ref<number | 'all'>('all');
 
 const showChallongeEditor = ref(false);
 const challongeLinkInput = ref('');
@@ -688,6 +718,11 @@ const roundsList = computed(() => {
   });
 });
 
+const visibleRoundsList = computed(() => {
+  if (selectedRound.value === 'all') return roundsList.value;
+  return roundsList.value.filter((r) => r.roundNumber === selectedRound.value);
+});
+
 function scoreBoxClass(result: MatchResult) {
   if (result === 'win' || result === 'bye') {
     return 'bg-orange-500 text-white';
@@ -743,6 +778,7 @@ async function loadData(force = false) {
 }
 
 watch(tournamentId, (id) => {
+  selectedRound.value = 'all';
   dataStore.activeRouteContext = { kind: 'tournament-detail', id };
   loadData(false);
 });

@@ -1,41 +1,41 @@
 <template>
-  <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Thống kê lịch giải đấu">
+  <section class="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-label="Thống kê lịch giải đấu">
     <!-- Card 1: Giải trong tháng -->
-    <div class="rounded-xl border border-line bg-surface p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-display text-xs font-bold uppercase tracking-wider text-muted">
+    <div class="min-w-0 rounded-xl border border-line bg-surface p-2.5 sm:p-4">
+      <div class="flex min-w-0 items-center justify-between gap-1.5 sm:gap-2">
+        <span class="min-w-0 truncate font-display text-[10px] font-bold uppercase leading-tight tracking-wide text-muted sm:text-xs sm:tracking-wider">
           GIẢI TRONG THÁNG
         </span>
         <Calendar class="h-4 w-4 shrink-0 text-accent" />
       </div>
       <div
         v-if="loading && !tournaments.length"
-        class="mt-2 h-8 w-14 animate-pulse rounded bg-elevated"
+        class="mt-1.5 h-8 w-14 animate-pulse rounded bg-elevated sm:mt-2"
       ></div>
-      <div v-else class="mt-2 text-2xl font-bold leading-none tabular-nums text-ink sm:text-3xl">
+      <div v-else class="mt-1.5 text-2xl font-bold leading-none tabular-nums text-ink sm:mt-2 sm:text-3xl">
         {{ stats.monthTotal }}
       </div>
-      <div class="mt-2 text-xs tabular-nums text-muted">
+      <div class="mt-1.5 truncate text-[11px] tabular-nums text-muted sm:mt-2 sm:text-xs">
         Tháng {{ paddedMonth }} / {{ year }}
       </div>
     </div>
 
     <!-- Card 2: Sắp diễn ra -->
-    <div class="rounded-xl border border-line bg-surface p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-display text-xs font-bold uppercase tracking-wider text-muted">
+    <div class="min-w-0 rounded-xl border border-line bg-surface p-2.5 sm:p-4">
+      <div class="flex min-w-0 items-center justify-between gap-1.5 sm:gap-2">
+        <span class="min-w-0 truncate font-display text-[10px] font-bold uppercase leading-tight tracking-wide text-muted sm:text-xs sm:tracking-wider">
           SẮP DIỄN RA
         </span>
         <CalendarClock class="h-4 w-4 shrink-0 text-accent" />
       </div>
       <div
         v-if="loading && !tournaments.length"
-        class="mt-2 h-8 w-14 animate-pulse rounded bg-elevated"
+        class="mt-1.5 h-8 w-14 animate-pulse rounded bg-elevated sm:mt-2"
       ></div>
-      <div v-else class="mt-2 text-2xl font-bold leading-none tabular-nums text-ink sm:text-3xl">
+      <div v-else class="mt-1.5 text-2xl font-bold leading-none tabular-nums text-ink sm:mt-2 sm:text-3xl">
         {{ stats.upcomingCount }}
       </div>
-      <div class="mt-2 truncate text-xs tabular-nums text-muted">
+      <div class="mt-1.5 truncate text-[11px] tabular-nums text-muted sm:mt-2 sm:text-xs">
         <template v-if="stats.nearestUpcoming">
           Gần nhất: {{ formatVnDayMonth(stats.nearestUpcoming.dateKey) }}
           <template v-if="stats.nearestUpcoming.time"> · {{ stats.nearestUpcoming.time }}</template>
@@ -45,9 +45,9 @@
     </div>
 
     <!-- Card 3: Đang diễn ra -->
-    <div class="rounded-xl border border-line bg-surface p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-display text-xs font-bold uppercase tracking-wider text-muted">
+    <div class="min-w-0 rounded-xl border border-line bg-surface p-2.5 sm:p-4">
+      <div class="flex min-w-0 items-center justify-between gap-1.5 sm:gap-2">
+        <span class="min-w-0 truncate font-display text-[10px] font-bold uppercase leading-tight tracking-wide text-muted sm:text-xs sm:tracking-wider">
           ĐANG DIỄN RA
         </span>
         <span
@@ -58,12 +58,12 @@
       </div>
       <div
         v-if="loading && !tournaments.length"
-        class="mt-2 h-8 w-14 animate-pulse rounded bg-elevated"
+        class="mt-1.5 h-8 w-14 animate-pulse rounded bg-elevated sm:mt-2"
       ></div>
-      <div v-else class="mt-2 text-2xl font-bold leading-none tabular-nums text-ink sm:text-3xl">
+      <div v-else class="mt-1.5 text-2xl font-bold leading-none tabular-nums text-ink sm:mt-2 sm:text-3xl">
         {{ stats.ongoingCount }}
       </div>
-      <div class="mt-2 truncate text-xs text-muted">
+      <div class="mt-1.5 truncate text-[11px] text-muted sm:mt-2 sm:text-xs">
         <template v-if="stats.firstOngoingName">
           <span class="font-medium text-win">Live</span> · {{ stats.firstOngoingName }}
         </template>
@@ -72,21 +72,21 @@
     </div>
 
     <!-- Card 4: Tổng người chơi -->
-    <div class="rounded-xl border border-line bg-surface p-4">
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-display text-xs font-bold uppercase tracking-wider text-muted">
+    <div class="min-w-0 rounded-xl border border-line bg-surface p-2.5 sm:p-4">
+      <div class="flex min-w-0 items-center justify-between gap-1.5 sm:gap-2">
+        <span class="min-w-0 truncate font-display text-[10px] font-bold uppercase leading-tight tracking-wide text-muted sm:text-xs sm:tracking-wider">
           TỔNG NGƯỜI CHƠI
         </span>
         <Users class="h-4 w-4 shrink-0 text-muted" />
       </div>
       <div
         v-if="loading && !tournaments.length"
-        class="mt-2 h-8 w-16 animate-pulse rounded bg-elevated"
+        class="mt-1.5 h-8 w-16 animate-pulse rounded bg-elevated sm:mt-2"
       ></div>
-      <div v-else class="mt-2 text-2xl font-bold leading-none tabular-nums text-ink sm:text-3xl">
+      <div v-else class="mt-1.5 text-2xl font-bold leading-none tabular-nums text-ink sm:mt-2 sm:text-3xl">
         {{ displayPlayersCount }}
       </div>
-      <div class="mt-2 truncate text-xs tabular-nums text-muted">
+      <div class="mt-1.5 truncate text-[11px] tabular-nums text-muted sm:mt-2 sm:text-xs">
         <template v-if="stats.monthPlayersCount > 0">
           {{ stats.tournamentsWithPlayersCount }}/{{ stats.monthTotal }} giải có DS<template
             v-if="stats.seasonPlayersCount > 0"

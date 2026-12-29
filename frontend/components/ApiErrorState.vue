@@ -1,5 +1,5 @@
 <template>
-  <div class="mahado-card px-6 py-14 text-center sm:px-10 sm:py-16">
+  <div class="mahado-card px-4 py-10 text-center sm:px-10 sm:py-16">
     <div class="mx-auto max-w-md space-y-5">
       <div
         class="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-loss/30 bg-loss/10 text-loss"
@@ -13,7 +13,7 @@
         <div class="font-display text-xs font-bold uppercase tracking-[0.16em] text-loss">
           {{ badgeText }}
         </div>
-        <h2 class="font-display text-2xl font-bold uppercase tracking-wide text-ink sm:text-3xl">
+        <h2 class="break-words font-display text-xl font-bold uppercase tracking-wide text-ink sm:text-3xl">
           {{ friendlyTitle }}
         </h2>
         <p class="text-sm leading-relaxed text-muted">
@@ -23,7 +23,7 @@
 
       <div
         v-if="message"
-        class="mx-auto rounded-lg border border-line bg-base px-3 py-2 text-left font-mono text-[11px] text-muted break-all"
+        class="mx-auto overflow-x-auto rounded-lg border border-line bg-base px-3 py-2 text-left font-mono text-[11px] text-muted break-all"
       >
         {{ message }}
       </div>

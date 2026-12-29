@@ -1,13 +1,13 @@
 <template>
   <div
-    class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 lg:flex-row lg:items-center lg:justify-between"
+    class="flex min-w-0 flex-col gap-2.5 rounded-xl border border-line bg-surface p-2.5 sm:gap-3 sm:p-3 lg:flex-row lg:items-center lg:justify-between"
   >
     <!-- Left: Month navigation + Today -->
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="inline-flex items-center gap-1 rounded-lg border border-line bg-base/70 p-0.5">
+    <div class="flex w-full min-w-0 flex-nowrap items-center justify-between gap-2 lg:w-auto lg:shrink-0 lg:justify-start">
+      <div class="inline-flex min-w-0 flex-1 items-center justify-between gap-1 rounded-lg border border-line bg-base/70 p-0.5 sm:flex-initial">
         <button
           type="button"
-          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-ink"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-ink"
           aria-label="Tháng trước"
           title="Tháng trước"
           @click="emit('prev-month')"
@@ -16,14 +16,14 @@
         </button>
 
         <span
-          class="min-w-[132px] px-2 text-center font-display text-base font-bold uppercase tracking-wide tabular-nums text-ink"
+          class="min-w-0 flex-1 truncate px-1 text-center font-display text-sm font-bold uppercase tracking-wide tabular-nums text-ink sm:min-w-[132px] sm:flex-none sm:px-2 sm:text-base"
         >
           Tháng {{ paddedMonth }} / {{ year }}
         </span>
 
         <button
           type="button"
-          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-ink"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-elevated hover:text-ink"
           aria-label="Tháng sau"
           title="Tháng sau"
           @click="emit('next-month')"
@@ -34,18 +34,17 @@
 
       <button
         type="button"
-        class="inline-flex h-9 items-center rounded-lg border border-line-strong bg-elevated/60 px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-accent/50 hover:bg-elevated hover:text-ink"
+        class="inline-flex h-9 shrink-0 items-center rounded-lg border border-line-strong bg-elevated/60 px-2.5 text-xs font-semibold text-ink-soft transition-colors hover:border-accent/50 hover:bg-elevated hover:text-ink sm:px-3"
         @click="emit('today')"
       >
         Hôm nay
       </button>
     </div>
 
-    <!-- Center: Tier filter pills -->
     <!-- Center: Tier + Format filter pills -->
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 border-t border-line pt-2 lg:border-t-0 lg:pt-0">
       <div
-        class="flex flex-wrap items-center gap-1.5"
+        class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5"
         role="group"
         aria-label="Lọc theo ngạch giải đấu"
       >
@@ -53,7 +52,7 @@
           v-for="pill in tierPills"
           :key="pill.value"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-100"
+          class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors duration-100 sm:px-3 sm:py-1.5 sm:text-xs"
           :class="
             tierFilter === pill.value
               ? pill.activeClass
@@ -75,7 +74,7 @@
       <span class="hidden h-4 w-px bg-line xl:inline-block" aria-hidden="true"></span>
 
       <div
-        class="flex flex-wrap items-center gap-1 rounded-full border border-line bg-base/60 p-0.5"
+        class="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-xl border border-line bg-base/60 p-0.5 sm:rounded-full"
         role="group"
         aria-label="Lọc theo format giải đấu"
       >
@@ -83,7 +82,7 @@
           v-for="fp in formatPills"
           :key="fp.value"
           type="button"
-          class="inline-flex h-7 items-center justify-center rounded-full border text-[11px] font-semibold transition-colors duration-100"
+          class="inline-flex h-8 items-center justify-center rounded-full border text-[11px] font-semibold transition-colors duration-100 sm:h-7"
           :class="[
             fp.value === 'all' ? 'px-2.5' : 'px-2',
             formatFilter === fp.value
@@ -102,11 +101,11 @@
     </div>
 
     <!-- Right: Export / Admin Import & Create -->
-    <div class="flex flex-wrap items-center justify-end gap-2">
+    <div class="flex w-full min-w-0 flex-wrap items-center justify-start gap-2 border-t border-line pt-2 lg:w-auto lg:justify-end lg:border-t-0 lg:pt-0">
       <!-- Public Export Modal Trigger -->
       <button
         type="button"
-        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-3 text-xs font-semibold text-ink-soft transition-colors duration-100 hover:border-accent/50 hover:bg-elevated hover:text-ink"
+        class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-2.5 text-xs font-semibold text-ink-soft transition-colors duration-100 hover:border-accent/50 hover:bg-elevated hover:text-ink sm:px-3"
         @click="emit('export')"
       >
         <Download class="h-3.5 w-3.5" />
@@ -114,10 +113,10 @@
       </button>
 
       <!-- Admin-only Import & Create -->
-      <div v-if="isAdmin" class="flex items-center gap-2">
+      <div v-if="isAdmin" class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-3 text-xs font-semibold text-ink transition-colors duration-100 hover:border-accent/50 hover:bg-elevated"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-2.5 text-xs font-semibold text-ink transition-colors duration-100 hover:border-accent/50 hover:bg-elevated sm:px-3"
           @click="emit('import')"
         >
           <Upload class="h-3.5 w-3.5 text-accent" />
@@ -126,7 +125,7 @@
 
         <button
           type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white shadow-sm transition-colors duration-100 hover:bg-accent-hover dark:text-zinc-950"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-semibold text-white shadow-sm transition-colors duration-100 hover:bg-accent-hover dark:text-zinc-950 sm:px-3.5"
           @click="emit('create')"
         >
           <Plus class="h-4 w-4" />

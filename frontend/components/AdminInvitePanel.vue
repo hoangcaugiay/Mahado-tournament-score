@@ -9,7 +9,7 @@
         aria-live="polite"
       >
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div class="space-y-2">
+          <div class="min-w-0 flex-1 space-y-2">
             <div class="flex items-center gap-2 text-win">
               <KeyRound class="h-4 w-4 shrink-0" />
               <h3 class="text-sm font-semibold">
@@ -23,28 +23,28 @@
               Hãy sao chép thông tin đăng nhập dưới đây để gửi cho quản trị viên mới (mật khẩu mặc định chỉ hiển thị một lần).
             </p>
             <div class="grid grid-cols-1 gap-2 pt-1 text-xs sm:grid-cols-3">
-              <div class="rounded-md border border-line bg-surface px-3 py-2">
+              <div class="min-w-0 rounded-md border border-line bg-surface px-3 py-2">
                 <div class="text-[11px] uppercase tracking-wider text-muted">Tên đăng nhập</div>
-                <div class="mt-0.5 font-mono font-semibold text-ink">
+                <div class="mt-0.5 break-all font-mono font-semibold text-ink">
                   {{ createdCredential.username }}
                 </div>
               </div>
-              <div class="rounded-md border border-line bg-surface px-3 py-2">
+              <div class="min-w-0 rounded-md border border-line bg-surface px-3 py-2">
                 <div class="text-[11px] uppercase tracking-wider text-muted">Email</div>
-                <div class="mt-0.5 truncate font-mono font-semibold text-ink">
+                <div class="mt-0.5 break-all font-mono font-semibold text-ink">
                   {{ createdCredential.email }}
                 </div>
               </div>
-              <div class="rounded-md border border-line bg-surface px-3 py-2">
+              <div class="min-w-0 rounded-md border border-line bg-surface px-3 py-2">
                 <div class="text-[11px] uppercase tracking-wider text-muted">Mật khẩu</div>
-                <div class="mt-0.5 font-mono font-semibold text-win">
+                <div class="mt-0.5 break-all font-mono font-semibold text-win">
                   {{ createdCredential.defaultPassword }}
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-2">
+          <div class="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
               class="mahado-action-btn mahado-action-win"
@@ -97,7 +97,7 @@
       <div class="space-y-6 lg:col-span-5">
         <!-- Current admins -->
         <div class="mahado-card overflow-hidden">
-          <div class="flex items-center justify-between border-b border-line px-4 py-3.5">
+          <div class="flex items-center justify-between gap-2 border-b border-line px-3 py-3 sm:px-4 sm:py-3.5">
             <div class="flex items-center gap-2">
               <ShieldCheck class="h-4 w-4 text-accent" />
               <h2 class="text-sm font-semibold text-ink">
@@ -123,9 +123,9 @@
             <div
               v-for="admin in candidates.admins"
               :key="`admin-${admin.id}`"
-              class="flex items-start justify-between gap-3 px-4 py-3"
+              class="flex items-start justify-between gap-3 px-3 py-3 sm:px-4"
             >
-              <div class="min-w-0 space-y-1">
+              <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="truncate font-semibold text-ink">{{ admin.username }}</span>
                   <span class="rounded border border-win/35 bg-win/10 px-1.5 py-0.5 text-[11px] font-medium text-win">
@@ -138,8 +138,8 @@
                     Bị khóa
                   </span>
                 </div>
-                <div class="truncate text-xs text-muted">{{ admin.email }}</div>
-                <div v-if="admin.linkedPlayer" class="text-[11px] text-accent">
+                <div class="break-all text-xs text-muted">{{ admin.email }}</div>
+                <div v-if="admin.linkedPlayer" class="break-words text-[11px] text-accent">
                   Người chơi: {{ admin.linkedPlayer.name }}
                 </div>
               </div>
@@ -149,7 +149,7 @@
 
         <!-- Eligible existing users -->
         <div class="mahado-card overflow-hidden">
-          <div class="space-y-3 border-b border-line px-4 py-3.5">
+          <div class="space-y-3 border-b border-line px-3 py-3 sm:px-4 sm:py-3.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <UserPlus class="h-4 w-4 text-accent" />
@@ -181,9 +181,9 @@
             <div
               v-for="u in filteredEligibleUsers"
               :key="`user-${u.id}`"
-              class="flex flex-col justify-between gap-3 px-4 py-3 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center"
+              class="flex flex-col justify-between gap-3 px-3 py-3 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:px-4"
             >
-              <div class="min-w-0 space-y-1">
+              <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="truncate font-semibold text-ink">{{ u.username }}</span>
                   <span
@@ -199,15 +199,15 @@
                     Bị khóa
                   </span>
                 </div>
-                <div class="truncate text-xs text-muted">{{ u.email }}</div>
-                <div v-if="u.linkedPlayer" class="text-[11px] text-accent">
+                <div class="break-all text-xs text-muted">{{ u.email }}</div>
+                <div v-if="u.linkedPlayer" class="break-words text-[11px] text-accent">
                   Người chơi: {{ u.linkedPlayer.name }}
                 </div>
               </div>
 
               <button
                 type="button"
-                class="mahado-action-btn mahado-action-accent shrink-0"
+                class="mahado-action-btn mahado-action-accent shrink-0 self-start sm:self-auto"
                 :disabled="u.blocked || Boolean(invitingKey)"
                 :title="
                   u.blocked
@@ -230,7 +230,7 @@
 
       <!-- Right column: Players invite list -->
       <div class="mahado-card overflow-hidden lg:col-span-7">
-        <div class="space-y-3 border-b border-line px-4 py-3.5">
+        <div class="space-y-3 border-b border-line px-3 py-3 sm:px-4 sm:py-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <Users class="h-4 w-4 text-accent" />
@@ -270,10 +270,10 @@
           <div
             v-for="p in filteredPlayers"
             :key="p.documentId"
-            class="space-y-3 px-4 py-3.5 transition-colors hover:bg-elevated/40"
+            class="space-y-3 px-3 py-3.5 transition-colors hover:bg-elevated/40 sm:px-4"
           >
             <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div class="flex min-w-0 items-center gap-3">
+              <div class="flex min-w-0 flex-1 items-center gap-3">
                 <img
                   v-if="api.getMediaUrl(p.avatar_url)"
                   :src="api.getMediaUrl(p.avatar_url)!"
@@ -287,7 +287,7 @@
                   {{ getInitials(p.name) }}
                 </span>
 
-                <div class="min-w-0 space-y-1">
+                <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="truncate font-semibold text-ink">{{ p.name }}</span>
                     <span
@@ -317,19 +317,19 @@
                     </span>
                   </div>
 
-                  <div class="truncate text-xs text-muted">
+                  <div class="break-words text-xs text-muted">
                     <span v-if="p.nickname">{{ p.nickname }}</span>
                     <span v-if="p.nickname && p.challonge_username"> · </span>
                     <span v-if="p.challonge_username" class="text-accent">@{{ p.challonge_username }}</span>
                     <template v-if="p.linkedUser">
                       <span v-if="p.nickname || p.challonge_username"> · </span>
-                      <span>Tài khoản: {{ p.linkedUser.username }} ({{ p.linkedUser.email }})</span>
+                      <span class="break-all">Tài khoản: {{ p.linkedUser.username }} ({{ p.linkedUser.email }})</span>
                     </template>
                   </div>
                 </div>
               </div>
 
-              <div class="flex shrink-0 items-center gap-2">
+              <div class="flex shrink-0 flex-wrap items-center gap-2">
                 <span
                   v-if="p.inviteStatus === 'already_admin'"
                   class="inline-flex items-center gap-1 rounded-md border border-win/30 bg-win/10 px-2.5 py-1.5 text-xs font-medium text-win"
@@ -374,11 +374,11 @@
             <!-- Inline username + default/custom password confirm box for player without account -->
             <div
               v-if="p.inviteStatus === 'no_account' && expandedPlayerId === p.documentId"
-              class="rounded-lg border border-line bg-base p-3.5"
+              class="rounded-lg border border-line bg-base p-3 sm:p-3.5"
             >
               <form class="space-y-3" @submit.prevent="confirmCreateAndInvitePlayer(p)">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
+                  <div class="min-w-0">
                     <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">
                       Tên đăng nhập *
                     </label>
@@ -398,8 +398,8 @@
                     </p>
                   </div>
 
-                  <div>
-                    <div class="mb-1 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
                       <label class="block text-[11px] font-semibold uppercase tracking-wider text-muted">
                         Mật khẩu (có thể sửa)
                       </label>
@@ -448,7 +448,7 @@
                     </template>
                   </p>
 
-                  <div class="flex shrink-0 items-center gap-2">
+                  <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <button
                       type="submit"
                       class="mahado-btn-primary py-1.5 text-xs"

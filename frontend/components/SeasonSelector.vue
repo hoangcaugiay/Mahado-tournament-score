@@ -1,9 +1,9 @@
 <template>
-  <div class="relative w-full">
+  <div class="relative min-w-0 w-full">
     <select
       :value="modelValue"
       :disabled="disabled || seasons.length === 0"
-      class="mahado-input cursor-pointer appearance-none pr-9 text-[13px] font-medium disabled:opacity-50"
+      class="mahado-input min-w-0 max-w-full cursor-pointer appearance-none truncate pr-9 text-[13px] font-medium disabled:opacity-50"
       @change="onChange"
     >
       <option v-if="allowAll" value="">Tất cả mùa giải</option>

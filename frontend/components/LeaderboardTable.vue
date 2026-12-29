@@ -62,8 +62,100 @@
         </p>
       </div>
 
-      <div v-else class="overflow-x-auto">
-        <table class="w-full sm:min-w-[660px] text-sm">
+      <div v-else>
+        <!-- Mobile Card View (< sm) -->
+        <div class="divide-y divide-line sm:hidden">
+          <div
+            v-for="entry in filteredEntries"
+            :key="`mobile-${entry.player.documentId}`"
+            class="cursor-pointer px-3.5 py-3 transition-colors duration-150 hover:bg-elevated/55"
+            :class="entry.rank === 1 ? 'dark:bg-gold/10' : ''"
+            @click="goToPlayer(entry.player.documentId, $event)"
+          >
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="flex min-w-0 flex-1 items-start gap-2.5">
+                <span
+                  class="mt-0.5 inline-grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums"
+                  :class="rankClass(entry.rank)"
+                >
+                  {{ entry.rank }}
+                </span>
+
+                <div class="min-w-0 flex-1">
+                  <NuxtLink
+                    :to="`/players/${entry.player.documentId}`"
+                    class="block truncate text-sm font-semibold text-ink transition-colors hover:text-accent"
+                    @click.stop
+                  >
+                    <span>{{ entry.player.name }}</span>
+                    <span
+                      v-if="getDistinctNickname(entry.player.name, entry.player.nickname)"
+                      class="font-normal text-muted"
+                    >
+                      / {{ getDistinctNickname(entry.player.name, entry.player.nickname) }}
+                    </span>
+                  </NuxtLink>
+
+                  <div
+                    v-if="formatMode === 'all' && entry.byFormat"
+                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted"
+                  >
+                    <template v-for="(fmtKey, fIdx) in visibleFormatKeys(entry)" :key="fmtKey">
+                      <span v-if="fIdx > 0" class="text-muted/50">·</span>
+                      <span
+                        class="inline-flex items-center gap-1"
+                        :title="formatsStore.getFormatDisplayName(fmtKey)"
+                      >
+                        <FormatIcon :format="fmtKey" size="xs" />
+                        <span>{{ formatScoreFixed(entry.byFormat[fmtKey]?.points ?? 0) }}</span>
+                        <span class="text-muted/80">
+                          ({{ entry.byFormat[fmtKey]?.wins ?? 0 }}-{{ entry.byFormat[fmtKey]?.draws ?? 0 }}-{{ entry.byFormat[fmtKey]?.losses ?? 0 }})
+                        </span>
+                      </span>
+                    </template>
+                  </div>
+                </div>
+              </div>
+
+              <div class="shrink-0 text-right">
+                <div
+                  class="text-sm font-bold tabular-nums"
+                  :class="entry.bonus_points > 0 ? 'text-gold' : 'text-ink dark:text-gold'"
+                >
+                  {{ formatScoreFixed(entry.total_points) }}
+                </div>
+                <div
+                  v-if="entry.bonus_points > 0"
+                  class="text-[11px] font-semibold tabular-nums text-gold"
+                >
+                  (+{{ formatPoints(entry.bonus_points) }} bonus)
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-2.5 grid grid-cols-3 divide-x divide-line rounded-lg border border-line bg-base/60 py-1.5 text-center text-[11px] tabular-nums">
+              <div class="px-1.5">
+                <span class="text-muted">Giải: </span>
+                <strong class="text-ink-soft">{{ entry.tournaments_played }}</strong>
+              </div>
+              <div class="px-1.5 font-semibold">
+                <span class="text-win">{{ entry.wins }}</span>
+                <span class="mx-0.5 text-muted/60">–</span>
+                <span class="text-draw">{{ entry.draws }}</span>
+                <span class="mx-0.5 text-muted/60">–</span>
+                <span class="text-loss">{{ entry.losses }}</span>
+              </div>
+              <div class="px-1.5">
+                <span class="text-muted">Win: </span>
+                <strong class="text-ink-soft">{{ entry.win_rate.toFixed(2) }}%</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop / Tablet Table (>= sm) -->
+        <div class="hidden overflow-x-auto sm:block">
+          <table class="w-full sm:min-w-[660px] text-sm">
           <thead>
             <tr class="border-b border-line bg-sidebar/60 text-left text-[11px] font-semibold uppercase tracking-wider text-muted">
               <th class="w-16 py-3 pl-5 pr-2">#</th>
@@ -189,7 +281,8 @@
               </td>
             </tr>
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
     </div>
   </div>

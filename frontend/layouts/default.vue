@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-screen flex-col bg-base text-ink">
     <Navbar />
-    <main class="flex-1">
+    <main class="min-w-0 flex-1">
       <div v-if="isSplitPage" class="flex flex-col lg:flex-row">
         <SidebarNav
           :seasons="seasonsStore.seasons"
@@ -11,11 +11,11 @@
           :highlight-tier="sidebarHighlightTier"
           @update:season-id="handleSeasonChange"
         />
-        <div class="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+        <div class="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
           <slot />
         </div>
       </div>
-      <div v-else class="mx-auto w-full max-w-[1280px] px-4 py-7 sm:px-6 lg:px-8">
+      <div v-else class="mx-auto w-full max-w-[1280px] px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
         <slot />
       </div>
     </main>
@@ -32,6 +32,8 @@ const route = useRoute();
 const seasonsStore = useSeasonsStore();
 const formatsStore = useFormatsStore();
 const dataStore = useTournamentDataStore();
+const sidebar = useSidebar();
+const mobileInit = useState<boolean>('mahado-sidebar-mobile-init', () => false);
 
 const isSplitPage = computed(
   () =>
@@ -97,6 +99,12 @@ function handleVisibilityChange() {
 }
 
 onMounted(async () => {
+  if (!mobileInit.value) {
+    mobileInit.value = true;
+    if (window.innerWidth < 1024) {
+      sidebar.close();
+    }
+  }
   try {
     await Promise.all([seasonsStore.fetchSeasons(), formatsStore.fetchFormats()]);
   } catch {

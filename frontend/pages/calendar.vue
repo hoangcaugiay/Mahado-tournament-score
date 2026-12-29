@@ -1,9 +1,9 @@
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-3.5 sm:space-y-6">
     <!-- Page Header -->
-    <header class="space-y-1.5">
+    <header class="space-y-1 sm:space-y-1.5">
       <h1 class="mahado-display-title">LỊCH GIẢI ĐẤU</h1>
-      <p class="text-xs font-medium uppercase tracking-wider tabular-nums text-muted">
+      <p class="break-words text-xs font-medium uppercase tracking-wider tabular-nums text-muted">
         {{ currentSeasonName }} · THÁNG {{ paddedMonth }} / {{ currentYear }}
       </p>
     </header>
@@ -20,9 +20,9 @@
       <!-- Non-blocking error banner if cached data is already displayed -->
       <div
         v-if="errorMsg"
-        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-loss/30 bg-loss/10 px-3.5 py-2.5 text-sm text-loss sm:gap-3 sm:px-4 sm:py-3"
       >
-        <span>{{ errorMsg }}</span>
+        <span class="min-w-0 flex-1 break-words">{{ errorMsg }}</span>
         <button
           type="button"
           class="shrink-0 text-xs font-semibold underline"
@@ -54,12 +54,12 @@
         @update:tier-filter="tierFilter = $event"
         @update:format-filter="formatFilter = $event"
         @create="openCreateModal()"
-        @import="importModalOpen = true"
-        @export="exportModalOpen = true"
+        @import="openImportModal"
+        @export="openExportModal"
       />
 
       <!-- Main 2-Column Layout: 70% Month Grid / 30% Day Detail Panel -->
-      <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)]">
+      <div class="grid min-w-0 grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(320px,3fr)]">
         <CalendarGrid
           :year="currentYear"
           :month="currentMonth"
@@ -68,8 +68,14 @@
           :tournaments-by-date="tournamentsByDate"
           :is-admin="auth.isAdmin"
           :loading="loading"
+          :moving-tournament-id="movingTournamentId"
+          :actions-disabled="isMutatingCalendar"
+          :move-target-tournament="moveModeTournament"
           @select-date="handleSelectDate"
           @add-on-date="openCreateModal"
+          @move-tournament="handleMoveTournament"
+          @delete-tournament="requestDelete"
+          @cancel-move-mode="cancelMoveMode"
         />
 
         <CalendarDayPanel
@@ -77,9 +83,13 @@
           :today-key="todayKey"
           :tournaments="selectedDayTournaments"
           :is-admin="auth.isAdmin"
+          :moving-tournament-id="movingTournamentId"
+          :actions-disabled="isMutatingCalendar"
+          :move-target-id="moveModeTournament?.documentId ?? null"
           @create-on-date="openCreateModal"
           @edit="openEditModal"
           @delete="requestDelete"
+          @start-move="startMoveMode"
         />
       </div>
     </template>
@@ -126,14 +136,14 @@
       <Transition name="modal-fade">
         <div
           v-if="auth.isAdmin && deleteTarget"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-tournament-modal-title"
           @click.self="closeDeleteModal"
         >
           <div
-            class="modal-panel w-full max-w-md space-y-4 rounded-2xl border border-line-strong bg-surface p-5 shadow-xl"
+            class="modal-panel flex max-h-[92dvh] w-full max-w-md flex-col space-y-4 overflow-y-auto rounded-2xl border border-line-strong bg-surface p-4 shadow-xl sm:p-5"
           >
             <div class="flex items-start gap-3">
               <div
@@ -144,22 +154,35 @@
               <div class="min-w-0 flex-1">
                 <h2
                   id="delete-tournament-modal-title"
-                  class="font-display text-xl font-bold uppercase tracking-wide text-ink"
+                  class="font-display text-xl font-bold uppercase tracking-wide text-ink sm:text-2xl"
                 >
-                  Xóa giải đấu?
+                  Xóa hoặc gỡ giải khỏi ngày?
                 </h2>
-                <p class="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Bạn có chắc chắn muốn xóa giải
-                  <strong class="text-ink">{{ deleteTarget.name }}</strong>?
-                  Tất cả dữ liệu điểm vòng đấu liên quan cũng sẽ bị xóa.
+                <p class="mt-1 break-words text-sm leading-relaxed text-ink-soft">
+                  Bạn đang thao tác với giải
+                  <strong class="text-ink">{{ deleteTarget.name }}</strong>
+                  <template v-if="toVnDateKey(deleteTarget.start_date)">
+                    (ngày
+                    <strong class="tabular-nums text-ink">
+                      {{ formatVnDayMonth(toVnDateKey(deleteTarget.start_date)) }}
+                    </strong>)
+                  </template>.
+                  Bạn có thể gỡ giải khỏi lịch ngày mà vẫn giữ dữ liệu, hoặc xóa vĩnh viễn giải đấu.
+                </p>
+                <p
+                  v-if="(deleteTarget.round_scores?.length ?? 0) > 0"
+                  class="mt-2 rounded-lg border border-loss/30 bg-loss/10 px-3 py-2 text-xs leading-relaxed text-loss"
+                >
+                  Giải đấu này đã có {{ deleteTarget.round_scores?.length }} bản ghi điểm vòng đấu.
+                  Nếu chọn <strong>Xác nhận xóa</strong>, tất cả dữ liệu điểm vòng đấu liên quan cũng sẽ bị xóa.
                 </p>
               </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2 border-t border-line pt-3.5">
+            <div class="flex flex-col-reverse gap-2 border-t border-line pt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               <button
                 type="button"
-                class="mahado-btn-secondary"
+                class="mahado-btn-secondary w-full sm:w-auto"
                 :disabled="deleting"
                 @click="closeDeleteModal"
               >
@@ -167,7 +190,17 @@
               </button>
               <button
                 type="button"
-                class="mahado-btn-danger"
+                class="mahado-btn-secondary w-full sm:w-auto"
+                :disabled="deleting"
+                @click="confirmUnschedule"
+              >
+                <Loader2 v-if="deleting" class="h-4 w-4 animate-spin" />
+                <CalendarOff v-else class="h-4 w-4" />
+                <span>Gỡ khỏi ngày</span>
+              </button>
+              <button
+                type="button"
+                class="mahado-btn-danger w-full sm:w-auto"
                 :disabled="deleting"
                 @click="confirmDelete"
               >
@@ -186,7 +219,7 @@
       <Transition name="dropdown-pop">
         <div
           v-if="toast.message"
-          class="fixed bottom-5 right-5 z-50 flex max-w-md items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3 text-sm shadow-xl"
+          class="fixed inset-x-3 bottom-4 z-50 flex items-center justify-between gap-3 rounded-lg border bg-surface px-3.5 py-2.5 text-sm shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-md sm:px-4 sm:py-3"
           :class="
             toast.type === 'success'
               ? 'border-win/40 text-win'
@@ -195,10 +228,10 @@
           role="status"
           aria-live="polite"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
             <CheckCircle2 v-if="toast.type === 'success'" class="h-4 w-4 shrink-0" />
             <AlertCircle v-else class="h-4 w-4 shrink-0" />
-            <span>{{ toast.message }}</span>
+            <span class="min-w-0 break-words">{{ toast.message }}</span>
           </div>
           <button
             type="button"
@@ -217,6 +250,7 @@
 import {
   AlertCircle,
   AlertTriangle,
+  CalendarOff,
   CheckCircle2,
   Loader2,
   Trash2,
@@ -236,8 +270,11 @@ import { useSeasonsStore } from '~/stores/seasons';
 import { useTournamentDataStore } from '~/stores/tournamentData';
 import type { Season, Tournament } from '~/types';
 import {
+  computeMovedTournamentStartDate,
+  formatVnDayMonth,
   getVnCurrentYearMonth,
   getVnTodayDateKey,
+  isSameVnDate,
   matchesCalendarTierFilter,
   resolveSeasonCalendarView,
   toVnDateKey,
@@ -274,6 +311,11 @@ const deleteTarget = ref<Tournament | null>(null);
 const deleting = ref(false);
 const importModalOpen = ref(false);
 const exportModalOpen = ref(false);
+const movingTournamentId = ref<string | null>(null);
+const moveModeTournament = ref<Tournament | null>(null);
+const isMutatingCalendar = computed(() =>
+  Boolean(movingTournamentId.value || deleting.value || savingModal.value)
+);
 
 const toast = reactive<{
   type: 'success' | 'error';
@@ -474,6 +516,8 @@ async function handleScheduleImported(res: { message: string; errors?: string[] 
 
 function openCreateModal(dateKey?: string) {
   if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+  moveModeTournament.value = null;
   editingTournament.value = null;
   modalDefaultDateKey.value = dateKey || selectedDateKey.value || todayKey.value;
   modalError.value = '';
@@ -482,11 +526,25 @@ function openCreateModal(dateKey?: string) {
 
 function openEditModal(tournament: Tournament) {
   if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+  moveModeTournament.value = null;
   editingTournament.value = tournament;
   modalDefaultDateKey.value =
     toVnDateKey(tournament.start_date) || selectedDateKey.value || todayKey.value;
   modalError.value = '';
   modalOpen.value = true;
+}
+
+function openImportModal() {
+  if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+  moveModeTournament.value = null;
+  importModalOpen.value = true;
+}
+
+function openExportModal() {
+  moveModeTournament.value = null;
+  exportModalOpen.value = true;
 }
 
 function closeModal() {
@@ -535,6 +593,8 @@ async function handleModalSubmit(payload: TournamentScheduleSubmitPayload) {
 
 function requestDelete(tournament: Tournament) {
   if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+  moveModeTournament.value = null;
   deleteTarget.value = tournament;
 }
 
@@ -543,8 +603,33 @@ function closeDeleteModal() {
   deleteTarget.value = null;
 }
 
+async function confirmUnschedule() {
+  if (!auth.isAdmin || !deleteTarget.value) return;
+  if (movingTournamentId.value || savingModal.value || deleting.value) return;
+  const target = deleteTarget.value;
+  const targetDateKey = toVnDateKey(target.start_date);
+  deleting.value = true;
+  try {
+    await api.updateTournament(target.documentId, { start_date: null });
+    dataStore.invalidateAll();
+    await dataStore.ensureTournaments(activeSeasonId.value, { force: true });
+    deleteTarget.value = null;
+    showToast(
+      'success',
+      targetDateKey
+        ? `Đã gỡ giải "${target.name}" khỏi ngày ${formatVnDayMonth(targetDateKey)}.`
+        : `Đã gỡ giải "${target.name}" khỏi lịch.`
+    );
+  } catch (err) {
+    showToast('error', extractApiError(err));
+  } finally {
+    deleting.value = false;
+  }
+}
+
 async function confirmDelete() {
   if (!auth.isAdmin || !deleteTarget.value) return;
+  if (movingTournamentId.value || savingModal.value || deleting.value) return;
   const target = deleteTarget.value;
   deleting.value = true;
   try {
@@ -557,6 +642,109 @@ async function confirmDelete() {
     showToast('error', extractApiError(err));
   } finally {
     deleting.value = false;
+  }
+}
+
+function startMoveMode(tournament: Tournament) {
+  if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+  if (moveModeTournament.value?.documentId === tournament.documentId) {
+    moveModeTournament.value = null;
+    return;
+  }
+  moveModeTournament.value = tournament;
+  if (import.meta.client && window.innerWidth < 1024) {
+    document
+      .getElementById('calendar-grid')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function cancelMoveMode() {
+  moveModeTournament.value = null;
+}
+
+async function handleMoveTournament(payload: {
+  tournament: Tournament;
+  targetDateKey: string;
+}) {
+  if (!auth.isAdmin) return;
+  if (isMutatingCalendar.value) return;
+
+  const { tournament, targetDateKey } = payload;
+  if (!tournament?.documentId) return;
+
+  if (isSameVnDate(tournament.start_date, targetDateKey)) {
+    moveModeTournament.value = null;
+    return;
+  }
+
+  const nextStartDate = computeMovedTournamentStartDate(
+    tournament.start_date,
+    targetDateKey
+  );
+  if (!nextStartDate) {
+    moveModeTournament.value = null;
+    showToast('error', 'Ngày đích không hợp lệ.');
+    return;
+  }
+
+  const originSeasonId = activeSeasonId.value;
+  const prevStartDate = tournament.start_date ?? null;
+  const prevSelectedDateKey = selectedDateKey.value;
+  const prevYear = currentYear.value;
+  const prevMonth = currentMonth.value;
+
+  movingTournamentId.value = tournament.documentId;
+  moveModeTournament.value = null;
+
+  dataStore.patchCachedTournamentStartDate(tournament.documentId, nextStartDate);
+  handleSelectDate(targetDateKey);
+
+  try {
+    try {
+      await api.updateTournament(tournament.documentId, {
+        start_date: nextStartDate,
+      });
+    } catch (err) {
+      dataStore.patchCachedTournamentStartDate(tournament.documentId, prevStartDate);
+      if (activeSeasonId.value === originSeasonId) {
+        selectedDateKey.value = prevSelectedDateKey;
+        currentYear.value = prevYear;
+        currentMonth.value = prevMonth;
+      }
+      showToast('error', extractApiError(err));
+      return;
+    }
+
+    dataStore.markAllStale();
+    showToast(
+      'success',
+      `Đã chuyển giải "${tournament.name}" sang ngày ${formatVnDayMonth(targetDateKey)}.`
+    );
+
+    try {
+      await dataStore.ensureTournaments(originSeasonId, { force: true });
+    } catch {
+      // Keep optimistic state; background SWR checkForUpdates will reconcile
+    }
+  } finally {
+    movingTournamentId.value = null;
+  }
+}
+
+function handleKeyDown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  if (
+    modalOpen.value ||
+    deleteTarget.value ||
+    importModalOpen.value ||
+    exportModalOpen.value
+  ) {
+    return;
+  }
+  if (moveModeTournament.value) {
+    cancelMoveMode();
   }
 }
 
@@ -603,6 +791,7 @@ watch(
       seasonId: nextId || undefined,
     };
     if (nextId !== prevId) {
+      cancelMoveMode();
       loadTournaments(false);
     }
   }
@@ -610,6 +799,9 @@ watch(
 
 onMounted(async () => {
   todayKey.value = getVnTodayDateKey();
+  if (import.meta.client) {
+    window.addEventListener('keydown', handleKeyDown);
+  }
   dataStore.activeRouteContext = {
     kind: 'calendar',
     seasonId: activeSeasonId.value,
@@ -625,6 +817,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   clearToast();
+  cancelMoveMode();
+  if (import.meta.client) {
+    window.removeEventListener('keydown', handleKeyDown);
+  }
   if (dataStore.activeRouteContext.kind === 'calendar') {
     dataStore.activeRouteContext = { kind: 'other' };
   }

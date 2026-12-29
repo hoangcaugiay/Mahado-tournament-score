@@ -3,24 +3,24 @@
     <Transition name="modal-fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="modalTitleId"
         @click.self="handleClose"
       >
         <div
-          class="modal-panel relative w-full max-w-lg overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
+          class="modal-panel relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between border-b border-line px-5 py-4">
-            <div>
+          <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
+            <div class="min-w-0 flex-1">
               <div class="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                 {{ isEdit ? 'Chỉnh sửa lịch giải' : 'Lên lịch giải đấu mới' }}
               </div>
               <h2
                 :id="modalTitleId"
-                class="mt-0.5 font-display text-2xl font-bold uppercase tracking-wide text-ink"
+                class="mt-0.5 break-words font-display text-xl font-bold uppercase tracking-wide text-ink sm:text-2xl"
               >
                 {{ isEdit ? 'Cập nhật giải đấu' : 'Thêm giải mới' }}
               </h2>
@@ -28,7 +28,7 @@
 
             <button
               type="button"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+              class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
               :disabled="saving"
               aria-label="Đóng"
               @click="handleClose"
@@ -38,7 +38,7 @@
           </div>
 
           <!-- Form -->
-          <form class="max-h-[80vh] space-y-4 overflow-y-auto px-5 py-4" @submit.prevent="handleSubmit">
+          <form class="flex-1 space-y-4 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4" @submit.prevent="handleSubmit">
             <!-- Error banner -->
             <div
               v-if="displayError"
@@ -66,12 +66,12 @@
 
             <!-- Season & Tier -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div class="min-w-0">
                 <label for="schedule-season" class="mahado-label">Mùa giải</label>
                 <select
                   id="schedule-season"
                   v-model="form.season"
-                  class="mahado-input"
+                  class="mahado-input min-w-0 truncate"
                   :disabled="saving"
                 >
                   <option v-if="seasonOptions.length === 0" value="">Chưa có mùa giải</option>
@@ -85,12 +85,12 @@
                 </select>
               </div>
 
-              <div>
+              <div class="min-w-0">
                 <label for="schedule-tier" class="mahado-label">Ngạch giải</label>
                 <select
                   id="schedule-tier"
                   v-model="form.tier"
-                  class="mahado-input"
+                  class="mahado-input min-w-0"
                   :disabled="saving"
                 >
                   <option
@@ -106,7 +106,7 @@
 
             <!-- Required Format Selector (Dynamic Formats) -->
             <div>
-              <div class="mb-1.5 flex items-center justify-between gap-2">
+              <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span class="mahado-label mb-0">Format giải đấu *</span>
                 <button
                   type="button"
@@ -213,11 +213,11 @@
                 class="mahado-input"
                 :disabled="saving"
               />
-              <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted">
-                <span>
+              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+                <span class="min-w-0 break-words">
                   <template v-if="extractedSlug">
                     Slug tự tách:
-                    <code class="rounded bg-elevated px-1.5 py-0.5 font-mono text-accent">
+                    <code class="break-all rounded bg-elevated px-1.5 py-0.5 font-mono text-accent">
                       {{ extractedSlug }}
                     </code>
                   </template>
@@ -234,10 +234,10 @@
             </p>
 
             <!-- Footer buttons -->
-            <div class="flex items-center justify-end gap-2 border-t border-line pt-3.5">
+            <div class="flex flex-col-reverse gap-2 border-t border-line pt-3.5 sm:flex-row sm:items-center sm:justify-end">
               <button
                 type="button"
-                class="mahado-btn-secondary"
+                class="mahado-btn-secondary w-full sm:w-auto"
                 :disabled="saving"
                 @click="handleClose"
               >
@@ -246,7 +246,7 @@
 
               <button
                 type="submit"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-950"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-950 sm:w-auto"
                 :disabled="saving"
               >
                 <Loader2 v-if="saving" class="h-4 w-4 animate-spin" />

@@ -40,9 +40,9 @@
           >
             {{ getInitials(history.player.name) }}
           </span>
-          <div class="min-w-0 pt-1">
-            <h1 class="mahado-display-title">{{ history.player.name }}</h1>
-            <p class="mt-1.5 text-sm text-muted">
+          <div class="min-w-0 flex-1 pt-1">
+            <h1 class="mahado-display-title break-words">{{ history.player.name }}</h1>
+            <p class="mt-1.5 break-words text-sm text-muted">
               <span v-if="history.player.nickname" class="font-medium text-ink-soft">
                 {{ history.player.nickname }}
               </span>
@@ -118,9 +118,9 @@
           <div
             v-for="s in history.seasons"
             :key="s.documentId"
-            class="flex items-center justify-between gap-4 px-4 py-3.5"
+            class="flex items-center justify-between gap-3 px-3.5 py-3 sm:gap-4 sm:px-4 sm:py-3.5"
           >
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="truncate font-semibold text-ink">{{ s.name }}</span>
                 <StatusBadge :status="s.status" />
@@ -129,8 +129,8 @@
                 {{ s.tournaments_played }} giải · {{ s.wins }}–{{ s.draws }}–{{ s.losses }}
               </div>
             </div>
-            <div class="text-right">
-              <div class="font-display text-2xl font-bold leading-none tabular-nums text-gold">
+            <div class="shrink-0 text-right">
+              <div class="font-display text-xl font-bold leading-none tabular-nums text-gold sm:text-2xl">
                 {{ formatPoints(s.points) }}
               </div>
               <div class="mt-0.5 text-[11px] uppercase tracking-wider text-muted">điểm</div>
@@ -147,7 +147,7 @@
           </h2>
 
           <div
-            class="inline-flex items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
+            class="inline-flex max-w-full flex-wrap items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
             role="tablist"
             aria-label="Lọc lịch sử theo format"
           >
@@ -174,7 +174,7 @@
         </div>
 
         <div v-for="t in history.tournaments" v-else :key="t.documentId" class="mahado-card overflow-hidden">
-          <div class="flex flex-col gap-2 border-b border-line px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-col gap-2 border-b border-line px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3.5">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <NuxtLink
@@ -190,7 +190,7 @@
                 {{ t.season?.name || 'Không rõ mùa' }} · {{ formatDateTime(t.start_date) }}
               </div>
             </div>
-            <div class="flex items-center gap-4 text-sm tabular-nums">
+            <div class="flex shrink-0 items-center gap-4 text-sm tabular-nums">
               <span class="text-xs font-medium text-muted">
                 <span class="text-win">{{ t.wins }}</span>–<span class="text-draw">{{ t.draws }}</span>–<span class="text-loss">{{ t.losses }}</span>
               </span>
@@ -198,30 +198,36 @@
             </div>
           </div>
 
-          <table class="w-full text-sm">
-            <tbody class="divide-y divide-line">
-              <tr v-for="r in t.rounds" :key="r.documentId" class="transition-colors hover:bg-elevated/40">
-                <td class="w-24 py-2.5 pl-4 text-xs font-semibold uppercase tracking-wider text-muted tabular-nums">
-                  Round {{ r.round_number }}
-                </td>
-                <td class="w-24 py-2.5">
-                  <span class="text-xs font-bold uppercase" :class="resultClass(r.result)">
-                    {{ resultText(r.result) }}
-                  </span>
-                </td>
-                <td class="py-2.5 text-ink-soft">
-                  <span v-if="r.result === 'bye'" class="italic text-muted">Miễn đấu (BYE)</span>
-                  <template v-else>
-                    <span class="text-muted">vs</span> {{ r.opponent_name || '—' }}
-                  </template>
-                </td>
-                <td class="hidden py-2.5 text-xs text-muted md:table-cell">{{ r.note }}</td>
-                <td class="py-2.5 pr-4 text-right font-semibold tabular-nums text-ink">
-                  {{ Number(r.points || 0) > 0 ? `+${formatPoints(r.points)}` : formatPoints(r.points) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <tbody class="divide-y divide-line">
+                <tr v-for="r in t.rounds" :key="r.documentId" class="transition-colors hover:bg-elevated/40">
+                  <td class="w-12 whitespace-nowrap py-2.5 pl-3 pr-1.5 text-xs font-semibold uppercase tracking-wider text-muted tabular-nums sm:w-24 sm:pl-4 sm:pr-2">
+                    <span class="sm:hidden">R{{ r.round_number }}</span>
+                    <span class="hidden sm:inline">Round {{ r.round_number }}</span>
+                  </td>
+                  <td class="w-14 whitespace-nowrap py-2.5 pr-1.5 sm:w-24 sm:pr-2">
+                    <span class="text-xs font-bold uppercase" :class="resultClass(r.result)">
+                      {{ resultText(r.result) }}
+                    </span>
+                  </td>
+                  <td class="min-w-0 py-2.5 pr-2 text-ink-soft [overflow-wrap:anywhere]">
+                    <span v-if="r.result === 'bye'" class="italic text-muted">Miễn đấu (BYE)</span>
+                    <template v-else>
+                      <span class="text-muted">vs</span> {{ r.opponent_name || '—' }}
+                    </template>
+                    <div v-if="r.note" class="mt-0.5 text-[11px] text-muted md:hidden">
+                      {{ r.note }}
+                    </div>
+                  </td>
+                  <td class="hidden py-2.5 text-xs text-muted md:table-cell">{{ r.note }}</td>
+                  <td class="whitespace-nowrap py-2.5 pr-3 text-right font-semibold tabular-nums text-ink sm:pr-4">
+                    {{ Number(r.points || 0) > 0 ? `+${formatPoints(r.points)}` : formatPoints(r.points) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </template>

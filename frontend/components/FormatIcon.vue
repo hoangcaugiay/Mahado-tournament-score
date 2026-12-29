@@ -15,7 +15,7 @@
     :title="altText"
     :aria-label="altText"
   >
-    {{ shortLabel }}
+    {{ size === 'xxs' ? shortLabel.slice(0, 2) : shortLabel }}
   </span>
 </template>
 
@@ -25,7 +25,7 @@ import { useFormatsStore } from '~/stores/formats';
 const props = withDefaults(
   defineProps<{
     format?: string | null;
-    size?: 'xs' | 'sm' | 'md' | 'lg';
+    size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   }>(),
   {
     format: 'edison',
@@ -42,6 +42,8 @@ const palette = computed(() => formatsStore.getFormatPalette(props.format));
 
 const sizeClass = computed(() => {
   switch (props.size) {
+    case 'xxs':
+      return 'h-3.5 w-3.5';
     case 'xs':
       return 'h-4 w-4';
     case 'md':
@@ -56,6 +58,8 @@ const sizeClass = computed(() => {
 
 const fallbackSizeClass = computed(() => {
   switch (props.size) {
+    case 'xxs':
+      return 'h-3.5 w-3.5 overflow-hidden px-0 text-[7.5px] leading-none';
     case 'xs':
       return 'h-4 min-w-[16px] px-1 text-[9px] leading-none';
     case 'md':

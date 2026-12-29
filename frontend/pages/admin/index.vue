@@ -2,11 +2,11 @@
   <div class="space-y-6">
     <!-- Top bar -->
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="space-y-1.5">
+      <div class="min-w-0 space-y-1.5">
         <div class="font-display text-xs font-bold uppercase tracking-[0.16em] text-accent">
           Trung tâm quản trị
         </div>
-        <h1 class="mahado-display-title">Quản trị</h1>
+        <h1 class="mahado-display-title break-words">Quản trị</h1>
         <p v-if="auth.user" class="flex flex-wrap items-center gap-2 pt-0.5 text-sm text-muted">
           <span>
             Tài khoản <span class="font-medium text-ink">{{ auth.user.username || auth.user.email }}</span>
@@ -31,7 +31,7 @@
       <Transition name="dropdown-pop">
         <div
           v-if="toast.message"
-          class="fixed bottom-5 right-5 z-50 flex max-w-md items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3 text-sm shadow-xl"
+          class="fixed inset-x-3 bottom-4 z-50 flex items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-3 text-sm shadow-xl sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-md"
           :class="
             toast.type === 'success'
               ? 'border-win/40 text-win'
@@ -40,10 +40,10 @@
           role="status"
           aria-live="polite"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex min-w-0 items-center gap-2">
             <CheckCircle2 v-if="toast.type === 'success'" class="h-4 w-4 shrink-0" />
             <AlertCircle v-else class="h-4 w-4 shrink-0" />
-            <span>{{ toast.message }}</span>
+            <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ toast.message }}</span>
           </div>
           <button
             type="button"
@@ -62,7 +62,7 @@
         v-for="tab in tabs"
         :key="tab.key"
         type="button"
-        class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors"
+        class="-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-3.5 sm:py-2.5 sm:text-sm"
         :class="
           activeTab === tab.key
             ? 'border-accent text-ink'
@@ -77,7 +77,7 @@
 
     <!-- ================= TAB 1: SEASONS ================= -->
     <section v-if="activeTab === 'seasons'" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="mahado-card h-fit space-y-4 p-5 lg:col-span-4">
+      <div class="mahado-card h-fit space-y-4 p-4 sm:p-5 lg:col-span-4">
         <h2 class="font-display text-lg font-bold uppercase tracking-wide text-ink">
           {{ seasonForm.documentId ? 'Chỉnh sửa mùa giải' : 'Tạo mùa giải mới' }}
         </h2>
@@ -151,13 +151,13 @@
       </div>
 
       <div class="mahado-card overflow-hidden lg:col-span-8">
-        <div class="flex items-center justify-between border-b border-line px-4 py-3.5">
+        <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-3 sm:px-4 sm:py-3.5">
           <h2 class="text-sm font-semibold text-ink">
             Danh sách mùa giải <span class="tabular-nums text-muted">({{ seasons.length }})</span>
           </h2>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="refreshingAll"
             @click="refreshAllData"
           >
@@ -171,7 +171,7 @@
           class="flex items-center gap-2 border-b border-line bg-win/5 px-4 py-2.5 text-xs text-muted"
         >
           <span class="h-2 w-2 shrink-0 rounded-full bg-win"></span>
-          <span>
+          <span class="min-w-0 [overflow-wrap:anywhere]">
             Đang diễn ra: <strong class="text-ink">{{ activeSeason.name }}</strong>. Cần bấm
             <strong class="text-draw">End Season</strong> trước khi Start mùa giải khác.
           </span>
@@ -184,11 +184,11 @@
           <div
             v-for="s in seasons"
             :key="s.documentId"
-            class="flex flex-col justify-between gap-4 p-4 transition-colors hover:bg-elevated/50 sm:flex-row sm:items-center"
+            class="flex flex-col justify-between gap-3 p-3.5 transition-colors hover:bg-elevated/50 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
           >
             <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold text-ink">{{ s.name }}</span>
+                <span class="min-w-0 max-w-full [overflow-wrap:anywhere] font-semibold text-ink">{{ s.name }}</span>
                 <StatusBadge :status="s.status" />
               </div>
               <div class="text-xs tabular-nums text-muted">
@@ -250,7 +250,7 @@
 
     <!-- ================= TAB 2: TOURNAMENTS ================= -->
     <section v-if="activeTab === 'tournaments'" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="mahado-card h-fit space-y-4 p-5 lg:col-span-5">
+      <div class="mahado-card h-fit space-y-4 p-4 sm:p-5 lg:col-span-5">
         <h2 class="font-display text-lg font-bold uppercase tracking-wide text-ink">
           {{ tournamentForm.documentId ? 'Chỉnh sửa giải đấu' : 'Tạo giải đấu mới' }}
         </h2>
@@ -258,16 +258,16 @@
         <form class="space-y-3.5" @submit.prevent="submitTournament">
           <div>
             <label class="mahado-label">Link Challonge</label>
-            <div class="flex gap-2">
+            <div class="flex flex-col gap-2 sm:flex-row">
               <input
                 v-model="tournamentForm.challonge_url"
                 placeholder="https://challonge.com/vi/Eft_1"
-                class="mahado-input flex-1"
+                class="mahado-input min-w-0 flex-1"
                 @input="handleChallongeUrlInput"
               />
               <button
                 type="button"
-                class="mahado-action-btn mahado-action-accent shrink-0 px-3"
+                class="mahado-action-btn mahado-action-accent w-full shrink-0 px-3 py-2 sm:w-auto sm:py-1.5"
                 :disabled="previewingChallonge || !hasChallongeInput"
                 @click="fetchChallongePreview(true)"
               >
@@ -308,12 +308,12 @@
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div class="min-w-0">
               <label class="mahado-label">Thuộc mùa giải *</label>
               <select
                 v-model="tournamentForm.season"
                 required
-                class="mahado-input cursor-pointer"
+                class="mahado-input min-w-0 max-w-full cursor-pointer truncate"
                 :disabled="selectableSeasons.length === 0"
               >
                 <option value="" disabled>
@@ -331,9 +331,9 @@
                 Vào tab Mùa giải bấm Start Season để chọn mùa cho giải đấu mới.
               </p>
             </div>
-            <div>
+            <div class="min-w-0">
               <label class="mahado-label">Ngạch giải (Tier)</label>
-              <select v-model="tournamentForm.tier" class="mahado-input cursor-pointer">
+              <select v-model="tournamentForm.tier" class="mahado-input min-w-0 max-w-full cursor-pointer truncate">
                 <option v-for="tier in TOURNAMENT_TIERS" :key="tier.value" :value="tier.value">
                   {{ tier.label }}
                 </option>
@@ -342,7 +342,7 @@
           </div>
 
           <div>
-            <div class="mb-1.5 flex items-center justify-between gap-2">
+            <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <label class="mahado-label mb-0">Format giải đấu *</label>
               <button
                 type="button"
@@ -389,11 +389,11 @@
             />
           </div>
 
-          <div class="space-y-2.5 rounded-lg border border-line bg-base p-3.5">
+          <div class="space-y-2.5 rounded-lg border border-line bg-base p-3 sm:p-3.5">
             <div class="text-xs font-semibold uppercase tracking-wider text-muted">
               Cấu hình điểm (scoring_rule)
             </div>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div>
                 <label class="mb-1 block text-[11px] text-muted">Win</label>
                 <input v-model.number="tournamentForm.scoring_rule.win" type="number" step="0.25" class="mahado-input py-1.5 text-center tabular-nums" />
@@ -443,13 +443,13 @@
       </div>
 
       <div class="mahado-card overflow-hidden lg:col-span-7">
-        <div class="flex items-center justify-between border-b border-line px-4 py-3.5">
+        <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-3 sm:px-4 sm:py-3.5">
           <h2 class="text-sm font-semibold text-ink">
             Danh sách giải đấu <span class="tabular-nums text-muted">({{ tournaments.length }})</span>
           </h2>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="refreshingAll"
             @click="refreshAllData"
           >
@@ -462,10 +462,10 @@
           Chưa có giải đấu nào.
         </div>
         <div v-else class="divide-y divide-line">
-          <div v-for="t in tournaments" :key="t.documentId" class="space-y-3 p-4 transition-colors hover:bg-elevated/50">
-            <div class="space-y-1">
+          <div v-for="t in tournaments" :key="t.documentId" class="space-y-3 p-3.5 transition-colors hover:bg-elevated/50 sm:p-4">
+            <div class="min-w-0 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-semibold text-ink">{{ t.name }}</span>
+                <span class="min-w-0 max-w-full [overflow-wrap:anywhere] font-semibold text-ink">{{ t.name }}</span>
                 <span class="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-accent">
                   {{ tierShortLabel(t.tier) }}
                 </span>
@@ -481,10 +481,10 @@
                 :href="t.challonge_url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                class="inline-flex max-w-full items-center gap-1 text-xs text-accent hover:underline"
               >
-                <ExternalLink class="h-3 w-3" />
-                {{ t.challonge_slug || t.challonge_url }}
+                <ExternalLink class="h-3 w-3 shrink-0" />
+                <span class="truncate">{{ t.challonge_slug || t.challonge_url }}</span>
               </a>
             </div>
 
@@ -565,14 +565,14 @@
 
     <!-- ================= TAB 3: SCORE MATRIX ================= -->
     <section v-if="activeTab === 'scores'" class="space-y-4">
-      <div class="mahado-card flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
-        <div class="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <div class="mahado-card flex flex-col justify-between gap-3.5 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+        <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <label class="whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-muted">
             Giải đấu
           </label>
           <select
             v-model="selectedTournamentId"
-            class="mahado-input max-w-md cursor-pointer"
+            class="mahado-input min-w-0 w-full max-w-full cursor-pointer truncate sm:max-w-md"
             @change="loadSelectedTournamentScores"
           >
             <option value="" disabled>Chọn một giải đấu…</option>
@@ -626,7 +626,7 @@
 
     <!-- ================= TAB 4: PLAYERS ================= -->
     <section v-if="activeTab === 'players'" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div class="mahado-card h-fit space-y-4 p-5 lg:col-span-4">
+      <div class="mahado-card h-fit space-y-4 p-4 sm:p-5 lg:col-span-4">
         <h2 class="font-display text-lg font-bold uppercase tracking-wide text-ink">
           {{ playerForm.documentId ? 'Chỉnh sửa người chơi' : 'Thêm người chơi mới' }}
         </h2>
@@ -729,13 +729,13 @@
       </div>
 
       <div class="mahado-card overflow-hidden lg:col-span-8">
-        <div class="flex items-center justify-between border-b border-line px-4 py-3.5">
+        <div class="flex items-center justify-between gap-2 border-b border-line px-3.5 py-3 sm:px-4 sm:py-3.5">
           <h2 class="text-sm font-semibold text-ink">
             Danh sách người chơi <span class="tabular-nums text-muted">({{ players.length }})</span>
           </h2>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="refreshingAll"
             @click="refreshAllData"
           >
@@ -751,9 +751,9 @@
           <div
             v-for="p in players"
             :key="p.documentId"
-            class="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-elevated/50"
+            class="flex items-center justify-between gap-2.5 px-3 py-3 transition-colors hover:bg-elevated/50 sm:gap-4 sm:px-4"
           >
-            <div class="flex min-w-0 items-center gap-3">
+            <div class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
               <img
                 v-if="api.getMediaUrl(p.avatar?.url)"
                 :src="api.getMediaUrl(p.avatar?.url)!"
@@ -814,27 +814,27 @@
       <Transition name="modal-fade">
         <div
           v-if="confirmEndSeasonTarget"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
           @click.self="closeEndSeasonConfirm"
         >
           <div
-            class="modal-panel w-full max-w-md overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl"
+            class="modal-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="end-season-modal-title"
           >
-            <div class="h-1 w-full bg-amber-500"></div>
+            <div class="h-1 w-full shrink-0 bg-amber-500"></div>
 
-            <div class="space-y-4 p-6">
+            <div class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               <div class="flex items-start justify-between gap-3">
-                <div class="flex items-start gap-3">
+                <div class="flex min-w-0 items-start gap-3">
                   <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-draw/40 bg-draw/15 text-draw">
                     <AlertTriangle class="h-5 w-5" />
                   </div>
-                  <div class="space-y-1">
+                  <div class="min-w-0 space-y-1">
                     <h3
                       id="end-season-modal-title"
-                      class="font-display text-xl font-bold uppercase tracking-wide text-ink"
+                      class="break-words font-display text-lg font-bold uppercase tracking-wide text-ink sm:text-xl"
                     >
                       Xác nhận kết thúc mùa giải
                     </h3>
@@ -876,7 +876,7 @@
               </p>
             </div>
 
-            <div class="flex flex-col-reverse gap-2.5 border-t border-line bg-elevated/40 px-6 py-4 sm:flex-row sm:justify-end">
+            <div class="flex shrink-0 flex-col-reverse gap-2.5 border-t border-line bg-elevated/40 px-4 py-3 sm:flex-row sm:justify-end sm:px-6 sm:py-4">
               <button
                 type="button"
                 class="mahado-btn-secondary"

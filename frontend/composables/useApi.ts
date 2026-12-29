@@ -364,7 +364,7 @@ export function useApi() {
       name: string;
       challonge_url: string | null;
       challonge_slug: string | null;
-      start_date: string;
+      start_date: string | null;
       status: TournamentStatus;
       tier: TournamentTier;
       format: TournamentFormat;

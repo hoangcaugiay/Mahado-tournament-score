@@ -3,24 +3,24 @@
     <Transition name="modal-fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-import-title"
         @click.self="handleClose"
       >
         <div
-          class="modal-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
+          class="modal-panel flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between border-b border-line px-5 py-4">
-            <div>
+          <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
+            <div class="min-w-0 flex-1">
               <div class="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                 Nhập hàng loạt từ CSV / JSON
               </div>
               <h2
                 id="schedule-import-title"
-                class="mt-0.5 font-display text-2xl font-bold uppercase tracking-wide text-ink"
+                class="mt-0.5 break-words font-display text-xl font-bold uppercase tracking-wide text-ink sm:text-2xl"
               >
                 Import Lịch giải đấu
               </h2>
@@ -28,7 +28,7 @@
 
             <button
               type="button"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
+              class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-50"
               :disabled="importing"
               aria-label="Đóng"
               @click="handleClose"
@@ -37,23 +37,23 @@
             </button>
           </div>
 
-          <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div class="flex-1 space-y-4 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
             <div
               v-if="errorMsg"
               class="flex items-start gap-2 rounded-lg border border-loss/40 bg-loss/10 px-3 py-2.5 text-xs font-medium text-loss"
             >
               <AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{{ errorMsg }}</span>
+              <span class="min-w-0 break-words">{{ errorMsg }}</span>
             </div>
 
             <!-- Options Row -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div class="min-w-0">
                 <label for="import-schedule-season" class="mahado-label">Mùa giải nhận lịch *</label>
                 <select
                   id="import-schedule-season"
                   v-model="targetSeasonId"
-                  class="mahado-input"
+                  class="mahado-input min-w-0 truncate"
                   :disabled="importing"
                 >
                   <option value="">Theo mùa trong file (hoặc mùa active)</option>
@@ -63,7 +63,7 @@
                 </select>
               </div>
 
-              <div>
+              <div class="min-w-0">
                 <span class="mahado-label">Khi giải đã tồn tại</span>
                 <div class="grid grid-cols-2 gap-1.5 rounded-lg border border-line bg-base/60 p-1 text-xs">
                   <button
@@ -97,36 +97,36 @@
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+              <div class="min-w-0">
                 <label for="import-range-from" class="mahado-label">Lọc từ tháng (tùy chọn)</label>
                 <input
                   id="import-range-from"
                   v-model="rangeFrom"
                   type="month"
-                  class="mahado-input py-1.5 text-xs tabular-nums"
+                  class="mahado-input min-w-0 py-1.5 text-xs tabular-nums"
                   :disabled="importing"
                 />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label for="import-range-to" class="mahado-label">Đến tháng (tùy chọn)</label>
                 <input
                   id="import-range-to"
                   v-model="rangeTo"
                   type="month"
-                  class="mahado-input py-1.5 text-xs tabular-nums"
+                  class="mahado-input min-w-0 py-1.5 text-xs tabular-nums"
                   :disabled="importing"
                 />
               </div>
             </div>
 
             <!-- File picker & Template downloads -->
-            <div class="space-y-2.5 rounded-xl border border-dashed border-line-strong bg-base/45 p-4">
-              <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-2.5 rounded-xl border border-dashed border-line-strong bg-base/45 p-3 sm:p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                 <label
-                  class="mahado-action-btn mahado-action-accent cursor-pointer px-3.5 py-2 text-xs font-semibold"
+                  class="mahado-action-btn mahado-action-accent max-w-full cursor-pointer px-3.5 py-2 text-xs font-semibold"
                 >
-                  <Upload class="h-3.5 w-3.5" />
-                  <span>{{ selectedFilename ? `Đổi file (${selectedFilename})` : 'Chọn file .CSV hoặc .JSON' }}</span>
+                  <Upload class="h-3.5 w-3.5 shrink-0" />
+                  <span class="truncate">{{ selectedFilename ? `Đổi file (${selectedFilename})` : 'Chọn file .CSV hoặc .JSON' }}</span>
                   <input
                     type="file"
                     accept=".csv,.json,text/csv,application/json"
@@ -191,7 +191,7 @@
               </div>
 
               <div class="max-h-60 overflow-auto rounded-xl border border-line bg-base/40">
-                <table class="w-full text-left text-xs">
+                <table class="w-full min-w-[540px] text-left text-xs">
                   <thead class="sticky top-0 border-b border-line bg-sidebar text-[10px] font-semibold uppercase tracking-wider text-muted">
                     <tr>
                       <th class="px-3 py-2">#</th>
@@ -231,10 +231,10 @@
           </div>
 
           <!-- Footer -->
-          <div class="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          <div class="flex flex-col-reverse gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:py-3.5">
             <button
               type="button"
-              class="mahado-btn-secondary"
+              class="mahado-btn-secondary w-full sm:w-auto"
               :disabled="importing"
               @click="handleClose"
             >
@@ -242,7 +242,7 @@
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-950"
+              class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-950 sm:w-auto"
               :disabled="importing || !canImport"
               @click="confirmImport"
             >

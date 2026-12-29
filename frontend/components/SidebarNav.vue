@@ -90,33 +90,35 @@
       :aria-hidden="!sidebar.isOpen.value"
     >
       <div class="overflow-hidden">
-        <div class="space-y-2.5 px-4 py-3 sm:px-6">
-          <div class="flex items-center gap-3">
+        <div class="space-y-2.5 px-3 py-3 sm:px-6">
+          <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <span class="shrink-0 font-display text-xs font-bold uppercase tracking-wider text-muted">
               Mùa
             </span>
-            <SeasonSelector
-              :model-value="seasonId"
-              :seasons="seasons"
-              :allow-all="allowAllSeasons"
-              @update:model-value="(val) => emit('update:seasonId', val)"
-            />
+            <div class="min-w-0 flex-1">
+              <SeasonSelector
+                :model-value="seasonId"
+                :seasons="seasons"
+                :allow-all="allowAllSeasons"
+                @update:model-value="(val) => emit('update:seasonId', val)"
+              />
+            </div>
           </div>
 
-          <nav class="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6" aria-label="Mục lục ngạch giải">
-            <div class="inline-flex min-w-full gap-1.5">
+          <nav aria-label="Mục lục ngạch giải">
+            <div class="flex flex-wrap gap-1.5">
               <NuxtLink
                 v-for="item in navItems"
                 :key="item.key"
                 :to="item.to"
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-all duration-200"
+                class="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-all duration-200 sm:gap-1.5 sm:px-2.5 sm:py-1.5 sm:text-xs"
                 :class="
                   isItemActive(item)
                     ? 'border-accent bg-accent/15 text-accent'
                     : 'border-line bg-surface text-muted hover:text-ink'
                 "
               >
-                <span class="font-display text-xs font-bold tabular-nums">{{ item.index }}</span>
+                <span class="font-display text-[11px] font-bold tabular-nums sm:text-xs">{{ item.index }}</span>
                 <span class="font-display uppercase tracking-wide">{{ item.shortLabel }}</span>
               </NuxtLink>
             </div>

@@ -3,24 +3,24 @@
     <Transition name="modal-fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-export-title"
         @click.self="emit('close')"
       >
         <div
-          class="modal-panel flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
+          class="modal-panel flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between border-b border-line px-5 py-4">
-            <div>
+          <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5 sm:py-4">
+            <div class="min-w-0 flex-1">
               <div class="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                 Chọn mùa &amp; khoảng thời gian để xuất file
               </div>
               <h2
                 id="schedule-export-title"
-                class="mt-0.5 font-display text-2xl font-bold uppercase tracking-wide text-ink"
+                class="mt-0.5 break-words font-display text-xl font-bold uppercase tracking-wide text-ink sm:text-2xl"
               >
                 Export Lịch giải đấu
               </h2>
@@ -28,7 +28,7 @@
 
             <button
               type="button"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors duration-100 hover:border-accent/50 hover:text-ink"
+              class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-elevated/60 text-muted transition-colors duration-100 hover:border-accent/50 hover:text-ink"
               aria-label="Đóng"
               @click="emit('close')"
             >
@@ -36,14 +36,14 @@
             </button>
           </div>
 
-          <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div class="flex-1 space-y-4 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
             <!-- Season Selector -->
-            <div class="space-y-1.5">
+            <div class="min-w-0 space-y-1.5">
               <label for="export-schedule-season" class="mahado-label">Mùa giải cần Export</label>
               <select
                 id="export-schedule-season"
                 v-model="exportSeasonId"
-                class="mahado-input"
+                class="mahado-input min-w-0 truncate"
               >
                 <option value="">Tất cả mùa giải</option>
                 <option v-for="s in seasons" :key="s.documentId" :value="s.documentId">
@@ -57,7 +57,7 @@
 
             <!-- Exact Date Range (auto-applies immediately + auto-fills from selected season's start/end dates) -->
             <div class="rounded-xl border border-line bg-base/45 p-3">
-              <div class="mb-2 flex items-center justify-between gap-2">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">
                   Khoảng ngày Export (tự lọc theo ngày)
                 </span>
@@ -70,19 +70,19 @@
                   Xóa lọc ngày
                 </button>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="grid grid-cols-1 gap-2 sm:flex sm:items-center">
                 <input
                   v-model="dateFrom"
                   type="date"
                   aria-label="Từ ngày"
-                  class="mahado-input w-auto flex-1 py-1.5 text-xs tabular-nums"
+                  class="mahado-input min-w-0 py-1.5 text-xs tabular-nums sm:w-auto sm:flex-1"
                 />
-                <span class="text-xs text-muted">→</span>
+                <span class="hidden text-xs text-muted sm:inline">→</span>
                 <input
                   v-model="dateTo"
                   type="date"
                   aria-label="Đến ngày"
-                  class="mahado-input w-auto flex-1 py-1.5 text-xs tabular-nums"
+                  class="mahado-input min-w-0 py-1.5 text-xs tabular-nums sm:w-auto sm:flex-1"
                 />
               </div>
             </div>
@@ -116,15 +116,15 @@
                 </div>
               </div>
 
-              <div v-if="loadingSeason" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div v-if="loadingSeason" class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
                 <div v-for="i in 3" :key="i" class="h-9 animate-pulse rounded-lg bg-elevated"></div>
               </div>
-              <div v-else class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div v-else class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
                 <button
                   v-for="opt in monthOptions"
                   :key="opt.monthKey"
                   type="button"
-                  class="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors duration-100"
+                  class="flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition-colors duration-100 sm:px-3"
                   :class="
                     selectedMonths.includes(opt.monthKey)
                       ? 'border-accent/60 bg-accent/15 text-accent ring-1 ring-accent/25'
@@ -132,7 +132,7 @@
                   "
                   @click="toggleMonth(opt.monthKey)"
                 >
-                  <span class="truncate tabular-nums">{{ opt.label }}</span>
+                  <span class="min-w-0 tabular-nums min-[360px]:truncate">{{ opt.label }}</span>
                   <span
                     class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
                     :class="
@@ -155,13 +155,13 @@
               <input
                 v-model="respectToolbarFilters"
                 type="checkbox"
-                class="h-4 w-4 rounded border-line accent-sky-500"
+                class="h-4 w-4 shrink-0 rounded border-line accent-sky-500"
               />
               <span>Chỉ xuất các giải khớp bộ lọc Ngạch / Format đang chọn</span>
             </label>
 
             <!-- Summary count -->
-            <div class="flex items-center justify-between rounded-lg border border-line bg-sidebar/50 px-3.5 py-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-sidebar/50 px-3.5 py-2.5 text-xs">
               <span class="text-muted">Tổng giải đấu sẽ xuất:</span>
               <span class="font-display text-base font-bold tabular-nums text-ink">
                 {{ exportList.length }} giải đấu
@@ -170,41 +170,41 @@
           </div>
 
           <!-- Footer: Format Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3.5">
+          <div class="flex flex-col-reverse gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5">
             <button
               type="button"
-              class="mahado-btn-secondary"
+              class="mahado-btn-secondary w-full sm:w-auto"
               @click="emit('close')"
             >
               Đóng
             </button>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                class="mahado-action-btn mahado-action-accent px-3 py-2 text-xs font-semibold"
+                class="mahado-action-btn mahado-action-accent flex-1 whitespace-nowrap px-2.5 py-2 text-xs font-semibold sm:flex-initial sm:px-3"
                 :disabled="exportList.length === 0"
                 @click="runExport('csv')"
               >
-                <Download class="h-3.5 w-3.5" />
+                <Download class="h-3.5 w-3.5 shrink-0" />
                 <span>CSV (Excel)</span>
               </button>
               <button
                 type="button"
-                class="mahado-action-btn mahado-action-neutral px-3 py-2 text-xs font-semibold"
+                class="mahado-action-btn mahado-action-neutral flex-1 whitespace-nowrap px-2.5 py-2 text-xs font-semibold sm:flex-initial sm:px-3"
                 :disabled="exportList.length === 0"
                 @click="runExport('json')"
               >
-                <Download class="h-3.5 w-3.5 text-purple-400" />
+                <Download class="h-3.5 w-3.5 shrink-0 text-purple-400" />
                 <span>JSON</span>
               </button>
               <button
                 type="button"
-                class="mahado-action-btn mahado-action-win px-3 py-2 text-xs font-semibold"
+                class="mahado-action-btn mahado-action-win flex-1 whitespace-nowrap px-2.5 py-2 text-xs font-semibold sm:flex-initial sm:px-3"
                 :disabled="exportList.length === 0"
                 @click="runExport('pdf')"
               >
-                <FileText class="h-3.5 w-3.5" />
+                <FileText class="h-3.5 w-3.5 shrink-0" />
                 <span>Xuất PDF</span>
               </button>
             </div>

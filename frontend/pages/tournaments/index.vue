@@ -2,10 +2,10 @@
   <div class="space-y-6">
     <!-- Header -->
     <header class="space-y-1.5">
-      <h1 class="mahado-display-title">
+      <h1 class="mahado-display-title break-words">
         {{ activeGroupMeta ? activeGroupMeta.label : 'Danh sách giải đấu' }}
       </h1>
-      <p class="text-xs font-medium uppercase tracking-wider text-muted">
+      <p class="break-words text-xs font-medium uppercase tracking-wider text-muted">
         {{ currentSeasonName }} · Tổng cộng {{ allSeasonTournaments.length }} giải đấu thuộc mùa này
       </p>
     </header>
@@ -21,13 +21,13 @@
     <!-- Filter Tabs + Search + List -->
     <template v-else>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex flex-wrap gap-1 self-start rounded-lg border border-line bg-surface p-1">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <div class="inline-flex max-w-full flex-wrap gap-1 self-start rounded-lg border border-line bg-surface p-1">
             <button
               v-for="tab in statusTabs"
               :key="tab.value"
               type="button"
-              class="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+              class="rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 sm:px-3"
               :class="
                 filterStatus === tab.value
                   ? 'border-accent/60 bg-accent/15 text-accent'
@@ -40,7 +40,7 @@
           </div>
 
           <div
-            class="inline-flex items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
+            class="inline-flex max-w-full flex-wrap items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
             role="group"
             aria-label="Lọc theo format"
           >
@@ -75,9 +75,9 @@
 
       <div
         v-if="errorMsg"
-        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss"
+        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-3.5 py-3 text-sm text-loss sm:px-4"
       >
-        <span>{{ errorMsg }}</span>
+        <span class="min-w-0 break-words">{{ errorMsg }}</span>
         <button type="button" class="shrink-0 text-xs font-semibold underline" @click="loadTournaments(true)">
           Thử lại
         </button>

@@ -2,15 +2,15 @@
   <div class="space-y-6">
     <!-- Editorial header -->
     <header class="space-y-1.5">
-      <h1 class="mahado-display-title">Bảng xếp hạng</h1>
-      <p class="min-h-[1rem] text-xs font-medium uppercase tracking-wider text-muted">
+      <h1 class="mahado-display-title break-words">Bảng xếp hạng</h1>
+      <p class="min-h-[1rem] break-words text-xs font-medium uppercase tracking-wider text-muted">
         <template v-if="season">
           {{ season.name }} ·
           {{ season.start_date ? `Bắt đầu ${formatDate(season.start_date)}` : 'Chưa bắt đầu' }}
         </template>
         <span v-else-if="loading" class="inline-block h-3 w-44 animate-pulse rounded bg-elevated align-middle"></span>
       </p>
-      <p class="min-h-[1rem] text-xs text-muted">
+      <p class="min-h-[1rem] break-words text-xs text-muted">
         <span v-if="loading" class="inline-block h-3.5 w-64 animate-pulse rounded bg-elevated align-middle"></span>
         <template v-else>
           <span>{{ seasonStatusSummary }}</span>
@@ -45,7 +45,7 @@
       <div
         role="tablist"
         aria-label="Lọc bảng xếp hạng theo format"
-        class="inline-flex items-center gap-1 rounded-xl border border-line bg-surface p-1"
+        class="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-line bg-surface p-1"
       >
         <button
           v-for="tab in formatTabs"
@@ -56,7 +56,7 @@
           :aria-label="tab.value === 'all' ? tab.label : `Format ${tab.label}`"
           :title="tab.value === 'all' ? tab.label : `Format ${tab.label}`"
           class="inline-flex h-8 items-center justify-center gap-2 rounded-lg border text-xs font-bold uppercase tracking-wider transition-colors duration-100"
-          :class="[tab.value === 'all' ? 'px-3.5' : 'px-3', formatTabClass(tab.value)]"
+          :class="[tab.value === 'all' ? 'px-2.5 sm:px-3.5' : 'px-2.5 sm:px-3', formatTabClass(tab.value)]"
           @click="selectFormat(tab.value)"
         >
           <span v-if="tab.value === 'all'">{{ tab.label }}</span>
@@ -64,7 +64,7 @@
         </button>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <!-- Public Export Dropdown -->
         <div ref="exportMenuRef" class="relative">
           <button
@@ -84,7 +84,7 @@
             <div
               v-if="exportMenuOpen"
               role="menu"
-              class="absolute right-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-line-strong bg-surface py-1 shadow-xl"
+              class="absolute left-0 top-full z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-line-strong bg-surface py-1 shadow-xl sm:left-auto sm:right-0"
             >
               <button
                 type="button"
@@ -132,15 +132,15 @@
 
     <div
       v-if="actionNotice.message"
-      class="flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-medium"
+      class="flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium sm:px-4"
       :class="
         actionNotice.type === 'success'
           ? 'border-win/35 bg-win/10 text-win'
           : 'border-loss/35 bg-loss/10 text-loss'
       "
     >
-      <span>{{ actionNotice.message }}</span>
-      <button type="button" class="underline opacity-80 hover:opacity-100" @click="actionNotice.message = ''">
+      <span class="min-w-0 break-words">{{ actionNotice.message }}</span>
+      <button type="button" class="shrink-0 underline opacity-80 hover:opacity-100" @click="actionNotice.message = ''">
         Đóng
       </button>
     </div>
@@ -157,9 +157,9 @@
       <!-- Non-blocking warning if background refresh fails while showing cached data -->
       <div
         v-if="errorMsg"
-        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-4 py-3 text-sm text-loss"
+        class="flex items-center justify-between gap-3 rounded-lg border border-loss/30 bg-loss/10 px-3.5 py-3 text-sm text-loss sm:px-4"
       >
-        <span>{{ errorMsg }}</span>
+        <span class="min-w-0 break-words">{{ errorMsg }}</span>
         <button type="button" class="shrink-0 text-xs font-semibold underline" @click="loadData(true)">
           Thử lại
         </button>
