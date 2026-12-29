@@ -424,11 +424,19 @@ function runExport(ext: 'csv' | 'json' | 'pdf') {
     dateTo.value
   );
   if (ext === 'csv') {
-    downloadTextFile(filename, exportScheduleToCsv(list), 'text/csv;charset=utf-8');
+    downloadTextFile(
+      filename,
+      exportScheduleToCsv(list, { seasons: props.seasons }),
+      'text/csv;charset=utf-8'
+    );
   } else {
     downloadTextFile(
       filename,
-      exportScheduleToJson(list, { seasonName: activeSeasonName.value }),
+      exportScheduleToJson(list, {
+        seasonName: activeSeasonName.value,
+        season: selectedSeasonObj.value,
+        seasons: exportSeasonId.value ? undefined : props.seasons,
+      }),
       'application/json;charset=utf-8'
     );
   }

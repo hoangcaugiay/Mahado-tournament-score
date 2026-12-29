@@ -11,7 +11,13 @@ import {
   normalizeTournamentFormat,
 } from '../../../utils/scoring';
 import { syncParsedChallongeIntoTournament } from '../../../utils/challonge-sync';
-import { sanitizeImportedScheduleItem, ScheduleImportItem } from '../../../utils/import-helpers';
+import {
+  ensureImportedSeasons,
+  loadAllTournaments,
+  sanitizeImportedScheduleItem,
+  ScheduleImportItem,
+  ScheduleImportSeasonItem,
+} from '../../../utils/import-helpers';
 
 function getChallongeCredentials(): ChallongeCredentials {
   return {
@@ -220,41 +226,31 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
       seasonId?: string | null;
       overrideSeason?: boolean;
       duplicateMode?: 'skip' | 'update';
+      seasons?: ScheduleImportSeasonItem[];
       items?: ScheduleImportItem[];
     };
 
     const items = Array.isArray(body.items) ? body.items : [];
-    if (items.length === 0) {
+    const seasons = Array.isArray(body.seasons) ? body.seasons : [];
+    if (items.length === 0 && seasons.length === 0) {
       return ctx.badRequest('Danh sách lịch giải cần import đang trống.');
     }
 
     const duplicateMode = body.duplicateMode === 'update' ? 'update' : 'skip';
 
-    const allSeasons = await strapi.documents('api::season.season').findMany({
-      sort: ['start_date:desc'],
-      limit: 200,
+    const seasonResult = await ensureImportedSeasons(strapi, {
+      seasons,
+      items,
+      explicitSeasonId: body.seasonId,
+      overrideSeason: Boolean(body.overrideSeason),
+      duplicateMode,
     });
 
-    const resolveSeasonDocId = (hint?: string | null): string | null => {
-      const target = String(hint || '').trim();
-      if (!target) return null;
-      const found = allSeasons.find(
-        (s: any) =>
-          s.documentId === target ||
-          s.slug === target ||
-          String(s.name || '').trim().toLowerCase() === target.toLowerCase()
-      );
-      return found?.documentId || null;
-    };
+    if (seasonResult.overrideSeasonMissing) {
+      return ctx.badRequest('Mùa giải được chọn để ghi đè không tồn tại hoặc đã bị xóa.');
+    }
 
-    const defaultSeasonDocId =
-      resolveSeasonDocId(body.seasonId) ||
-      allSeasons.find((s: any) => s.status === 'active')?.documentId ||
-      null;
-
-    const existingTournaments = await strapi
-      .documents('api::tournament.tournament')
-      .findMany({ limit: 1000 });
+    const existingTournaments = await loadAllTournaments(strapi);
 
     const byKey = new Map<string, any>();
     const byChallonge = new Map<string, any>();
@@ -271,6 +267,7 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
     let updated = 0;
     let skipped = 0;
     const errors: string[] = [];
+    const reportedSeasonErrors = new Set<string>();
 
     for (let i = 0; i < items.length; i++) {
       const rawItem = items[i];
@@ -280,12 +277,16 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
         continue;
       }
 
+      const seasonResolution = seasonResult.resolveForItem(rawItem);
+      if (seasonResolution.status === 'invalid') {
+        const seasonErr = seasonResolution.error || 'Mùa giải không hợp lệ.';
+        errors.push(`Dòng ${i + 1}: ${seasonErr}`);
+        reportedSeasonErrors.add(seasonErr);
+        continue;
+      }
+
       const clean = check.data;
-      const explicitSeasonDocId = resolveSeasonDocId(body.seasonId);
-      const seasonDocId =
-        body.overrideSeason && explicitSeasonDocId
-          ? explicitSeasonDocId
-          : resolveSeasonDocId(rawItem.season) || defaultSeasonDocId;
+      const seasonDocId = seasonResolution.seasonDocId;
       const day = clean.start_date.slice(0, 10);
       const matchKey = `${clean.name.toLowerCase()}::${day}`;
       const matchSlug = clean.challonge_slug ? clean.challonge_slug.toLowerCase() : '';
@@ -297,35 +298,62 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
           skipped += 1;
           continue;
         }
-        await strapi.documents('api::tournament.tournament').update({
-          documentId: existing.documentId,
-          data: {
-            ...clean,
-            scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
-            ...(seasonDocId ? { season: seasonDocId } : {}),
-          },
-        });
-        updated += 1;
+        try {
+          const updatedDoc = await strapi.documents('api::tournament.tournament').update({
+            documentId: existing.documentId,
+            data: {
+              ...clean,
+              scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
+              ...(seasonDocId ? { season: seasonDocId } : {}),
+            },
+          });
+          const mergedDoc = updatedDoc || { ...existing, ...clean };
+          byKey.set(matchKey, mergedDoc);
+          if (matchSlug) byChallonge.set(matchSlug, mergedDoc);
+          updated += 1;
+        } catch (err: any) {
+          errors.push(
+            `Dòng ${i + 1}: Không thể cập nhật giải "${clean.name}": ${err?.message || 'Lỗi cơ sở dữ liệu.'}`
+          );
+        }
       } else {
-        const createdDoc = await strapi.documents('api::tournament.tournament').create({
-          data: {
-            ...clean,
-            scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
-            ...(seasonDocId ? { season: seasonDocId } : {}),
-          },
-        });
-        byKey.set(matchKey, createdDoc);
-        if (matchSlug) byChallonge.set(matchSlug, createdDoc);
-        created += 1;
+        try {
+          const createdDoc = await strapi.documents('api::tournament.tournament').create({
+            data: {
+              ...clean,
+              scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
+              ...(seasonDocId ? { season: seasonDocId } : {}),
+            },
+          });
+          byKey.set(matchKey, createdDoc);
+          if (matchSlug) byChallonge.set(matchSlug, createdDoc);
+          created += 1;
+        } catch (err: any) {
+          errors.push(
+            `Dòng ${i + 1}: Không thể tạo giải "${clean.name}": ${err?.message || 'Lỗi cơ sở dữ liệu.'}`
+          );
+        }
       }
     }
 
+    const finalErrors = [
+      ...seasonResult.errors.filter((err) => !reportedSeasonErrors.has(err)),
+      ...errors,
+    ];
+
+    const seasonMsg =
+      seasonResult.seasonsCreated > 0
+        ? `, tạo mới ${seasonResult.seasonsCreated} mùa giải`
+        : '';
+
     return {
-      message: `Import lịch giải hoàn tất: tạo mới ${created}, cập nhật ${updated}, bỏ qua ${skipped}${errors.length ? `, lỗi ${errors.length}` : ''}.`,
+      message: `Import lịch giải hoàn tất: tạo mới ${created}, cập nhật ${updated}, bỏ qua ${skipped}${seasonMsg}${finalErrors.length ? `, lỗi ${finalErrors.length}` : ''}.`,
       created,
       updated,
       skipped,
-      errors,
+      seasonsCreated: seasonResult.seasonsCreated,
+      createdSeasons: seasonResult.createdSeasons,
+      errors: finalErrors,
     };
   },
 }));

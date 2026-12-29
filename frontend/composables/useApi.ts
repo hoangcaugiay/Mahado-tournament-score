@@ -22,6 +22,7 @@ import type {
   FormatColorPreset,
 } from '~/types';
 import { useAuthStore } from '~/stores/auth';
+import type { ExportedSeasonMeta } from '~/utils/exportImport';
 
 export function extractApiError(err: any): string {
   const apiError = err?.data?.error || err?.response?._data?.error;
@@ -409,6 +410,7 @@ export function useApi() {
     seasonId?: string | null;
     overrideSeason?: boolean;
     duplicateMode?: 'skip' | 'update';
+    seasons?: ExportedSeasonMeta[];
     items: Array<{
       name: string;
       start_date: string;
@@ -419,6 +421,12 @@ export function useApi() {
       challonge_url?: string | null;
       challonge_slug?: string | null;
       season?: string | null;
+      season_slug?: string | null;
+      season_start_date?: string | null;
+      season_end_date?: string | null;
+      season_status?: SeasonStatus | string | null;
+      season_description?: string | null;
+      season_meta?: ExportedSeasonMeta | null;
     }>;
   }) {
     return request<{
@@ -426,6 +434,13 @@ export function useApi() {
       created: number;
       updated: number;
       skipped: number;
+      seasonsCreated?: number;
+      createdSeasons?: Array<{
+        documentId: string;
+        name: string;
+        slug: string;
+        status: string;
+      }>;
       errors: string[];
     }>('/tournaments/import-schedule', {
       method: 'POST',

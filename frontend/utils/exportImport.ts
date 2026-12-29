@@ -1,6 +1,15 @@
-import type { LeaderboardResponse, Tournament } from '../types/index.ts';
+import type { LeaderboardResponse, Season, SeasonStatus, Tournament } from '../types/index.ts';
 import { fromVnDateAndTime, toVnDateKey, toVnTimeString } from './calendar.ts';
 import { extractChallongeSlug, normalizeTier, normalizeTournamentFormat } from './format.ts';
+
+export interface ExportedSeasonMeta {
+  name: string;
+  slug: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: SeasonStatus;
+  description: string | null;
+}
 
 export interface ParsedScheduleImportRow {
   rowIndex: number;
@@ -15,6 +24,8 @@ export interface ParsedScheduleImportRow {
   challonge_url: string | null;
   challonge_slug: string | null;
   season: string | null;
+  season_slug?: string | null;
+  season_meta?: ExportedSeasonMeta | null;
   valid: boolean;
   error?: string;
 }
@@ -150,11 +161,141 @@ function pickField(record: Record<string, unknown>, aliases: string[]): string {
   for (const alias of aliases) {
     const normAlias = normalizeHeaderKey(alias);
     const val = normalizedEntries.get(normAlias);
-    if (val != null && String(val).trim() !== '') {
+    if (val != null && typeof val !== 'object' && String(val).trim() !== '') {
       return String(val).trim();
     }
   }
   return '';
+}
+
+function normalizeExplicitSeasonStatus(raw?: unknown): SeasonStatus | null {
+  if (raw == null || typeof raw === 'object') return null;
+  const s = normalizeHeaderKey(String(raw));
+  if (!s) return null;
+  if (s === 'active' || s === 'ongoing' || s.includes('dang_dien_ra')) return 'active';
+  if (s === 'ended' || s === 'completed' || s.includes('ket_thuc')) return 'ended';
+  if (s === 'upcoming' || s.includes('sap_dien_ra')) return 'upcoming';
+  return 'upcoming';
+}
+
+function parseSeasonDateValue(raw: unknown, bound: 'start' | 'end'): string | null {
+  if (raw == null || typeof raw === 'object') return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return null;
+
+  const ymd = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(trimmed);
+  if (ymd) {
+    const dateKey = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    return fromVnDateAndTime(dateKey, bound === 'start' ? '00:00' : '23:59');
+  }
+
+  const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+  if (dmy) {
+    const dateKey = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    return fromVnDateAndTime(dateKey, bound === 'start' ? '00:00' : '23:59');
+  }
+
+  if (trimmed.includes('T') || /\d{1,2}:\d{2}/.test(trimmed)) {
+    const ms = Date.parse(trimmed);
+    if (Number.isFinite(ms)) {
+      return new Date(ms).toISOString();
+    }
+  }
+
+  return null;
+}
+
+function findMatchingSeason(
+  target: Partial<Season> | null | undefined,
+  seasons: Season[] | undefined
+): Season | null {
+  if (!target || !seasons || seasons.length === 0) return null;
+  const targetDocId = String(target.documentId || '').trim();
+  const targetSlug = String(target.slug || '').trim().toLowerCase();
+  const targetName = String(target.name || '').trim().toLowerCase();
+
+  if (targetDocId) {
+    const byDoc = seasons.find((s) => s.documentId === targetDocId);
+    if (byDoc) return byDoc;
+  }
+  if (targetSlug) {
+    const bySlug = seasons.find((s) => String(s.slug || '').trim().toLowerCase() === targetSlug);
+    if (bySlug) return bySlug;
+  }
+  if (targetName) {
+    const byName = seasons.find((s) => String(s.name || '').trim().toLowerCase() === targetName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function resolveTournamentSeason(tournament: Tournament, seasons?: Season[]): Season | null {
+  const rawSeason = tournament.season || null;
+  if (!rawSeason) return null;
+  const matched = findMatchingSeason(rawSeason, seasons);
+  if (!matched) return rawSeason;
+
+  const rawDesc =
+    rawSeason.description != null && String(rawSeason.description).trim() !== ''
+      ? rawSeason.description
+      : null;
+  const matchedDesc =
+    matched.description != null && String(matched.description).trim() !== ''
+      ? matched.description
+      : null;
+
+  return {
+    ...matched,
+    ...rawSeason,
+    name: (rawSeason.name || matched.name || '').trim(),
+    slug: (rawSeason.slug || matched.slug || '').trim(),
+    start_date: rawSeason.start_date || matched.start_date || null,
+    end_date: rawSeason.end_date || matched.end_date || null,
+    status: rawSeason.status || matched.status || 'upcoming',
+    description: rawDesc || matchedDesc,
+  };
+}
+
+function toExportedSeasonMeta(season: Season): ExportedSeasonMeta | null {
+  const name = String(season?.name || '').trim();
+  if (!name) return null;
+  return {
+    name,
+    slug: String(season.slug || '').trim() || null,
+    start_date: season.start_date || null,
+    end_date: season.end_date || null,
+    status: normalizeExplicitSeasonStatus(season.status) || 'upcoming',
+    description:
+      season.description != null && String(season.description).trim() !== ''
+        ? String(season.description).trim()
+        : null,
+  };
+}
+
+function mergeExportedSeasonMeta(
+  registry: ExportedSeasonMeta[],
+  incoming: ExportedSeasonMeta | null
+) {
+  if (!incoming || !incoming.name) return;
+  const normSlug = incoming.slug ? incoming.slug.toLowerCase() : '';
+  const normName = incoming.name.toLowerCase();
+
+  const existing = registry.find(
+    (s) =>
+      (normSlug && s.slug && s.slug.toLowerCase() === normSlug) ||
+      s.name.toLowerCase() === normName
+  );
+  if (!existing) {
+    registry.push({ ...incoming });
+    return;
+  }
+  if (!existing.slug && incoming.slug) existing.slug = incoming.slug;
+  if (!existing.start_date && incoming.start_date) existing.start_date = incoming.start_date;
+  if (!existing.end_date && incoming.end_date) existing.end_date = incoming.end_date;
+  if (!existing.description && incoming.description) existing.description = incoming.description;
+  if (existing.status === 'upcoming' && incoming.status !== 'upcoming') {
+    existing.status = incoming.status;
+  }
 }
 
 function parseFlexibleDateAndTime(
@@ -218,7 +359,10 @@ function normalizeImportedTierClient(raw: string): string {
 
 // ===== SCHEDULE EXPORT & IMPORT =====
 
-export function exportScheduleToCsv(tournaments: Tournament[]): string {
+export function exportScheduleToCsv(
+  tournaments: Tournament[],
+  options?: { seasons?: Season[] }
+): string {
   const headers = [
     'Tên giải đấu',
     'Ngày (UTC+7)',
@@ -229,45 +373,82 @@ export function exportScheduleToCsv(tournaments: Tournament[]): string {
     'Trạng thái',
     'Số round',
     'Link Challonge',
+    'Slug mùa giải',
+    'Ngày bắt đầu mùa',
+    'Ngày kết thúc mùa',
+    'Trạng thái mùa',
+    'Mô tả mùa giải',
   ];
 
-  const rows = tournaments.map((t) => [
-    t.name || '',
-    toVnDateKey(t.start_date) || '',
-    toVnTimeString(t.start_date) || '',
-    t.season?.name || '',
-    normalizeTier(t.tier),
-    normalizeTournamentFormat(t.format),
-    t.status || 'upcoming',
-    Number(t.total_rounds || 0),
-    t.challonge_url || '',
-  ]);
+  const rows = tournaments.map((t) => {
+    const season = resolveTournamentSeason(t, options?.seasons);
+    return [
+      t.name || '',
+      toVnDateKey(t.start_date) || '',
+      toVnTimeString(t.start_date) || '',
+      season?.name || '',
+      normalizeTier(t.tier),
+      normalizeTournamentFormat(t.format),
+      t.status || 'upcoming',
+      Number(t.total_rounds || 0),
+      t.challonge_url || '',
+      season?.slug || '',
+      season?.start_date || '',
+      season?.end_date || '',
+      season ? normalizeExplicitSeasonStatus(season.status) || 'upcoming' : '',
+      season?.description || '',
+    ];
+  });
 
   return buildCsv(headers, rows);
 }
 
 export function exportScheduleToJson(
   tournaments: Tournament[],
-  meta?: { seasonName?: string }
+  meta?: { seasonName?: string; season?: Season | null; seasons?: Season[] }
 ): string {
-  const payload = {
-    type: 'mahado_schedule',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    seasonName: meta?.seasonName || null,
-    tournaments: tournaments.map((t) => ({
+  const lookupSeasons: Season[] = [
+    ...(meta?.season ? [meta.season] : []),
+    ...(meta?.seasons || []),
+  ];
+  const exportedSeasons: ExportedSeasonMeta[] = [];
+
+  const mappedTournaments = tournaments.map((t) => {
+    const resolvedSeason = resolveTournamentSeason(t, lookupSeasons);
+    if (resolvedSeason) {
+      mergeExportedSeasonMeta(exportedSeasons, toExportedSeasonMeta(resolvedSeason));
+    }
+    return {
       name: t.name,
       date: toVnDateKey(t.start_date) || null,
       time: toVnTimeString(t.start_date) || null,
       start_date: t.start_date || null,
-      season: t.season?.name || null,
+      season: resolvedSeason?.name || t.season?.name || null,
+      season_slug: resolvedSeason?.slug || t.season?.slug || null,
       tier: normalizeTier(t.tier),
       format: normalizeTournamentFormat(t.format),
       status: t.status || 'upcoming',
       total_rounds: Number(t.total_rounds || 0),
       challonge_url: t.challonge_url || null,
       challonge_slug: t.challonge_slug || null,
-    })),
+    };
+  });
+
+  if (meta?.season) {
+    mergeExportedSeasonMeta(exportedSeasons, toExportedSeasonMeta(meta.season));
+  } else if (meta?.seasons) {
+    for (const s of meta.seasons) {
+      mergeExportedSeasonMeta(exportedSeasons, toExportedSeasonMeta(s));
+    }
+  }
+
+  const payload = {
+    type: 'mahado_schedule',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    seasonName: meta?.seasonName || meta?.season?.name || null,
+    seasons: exportedSeasons,
+    tournaments: mappedTournaments,
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -365,16 +546,147 @@ export function buildScheduleTemplateCsv(): string {
   );
 }
 
+interface SeasonMetaDraft {
+  name: string;
+  slug: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: SeasonStatus | null;
+  description: string | null;
+  hasRichMeta: boolean;
+}
+
+function asPlainRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function extractSeasonHintFromTopLevelItem(rec: Record<string, unknown>): SeasonMetaDraft | null {
+  const name = pickField(rec, ['name', 'ten', 'ten_mua_giai', 'mua_giai', 'season']);
+  const slug = pickField(rec, ['slug', 'season_slug']) || null;
+  if (!name && !slug) return null;
+  return {
+    name,
+    slug,
+    start_date: parseSeasonDateValue(
+      pickField(rec, ['start_date', 'ngay_bat_dau', 'ngay_bat_dau_mua']),
+      'start'
+    ),
+    end_date: parseSeasonDateValue(
+      pickField(rec, ['end_date', 'ngay_ket_thuc', 'ngay_ket_thuc_mua']),
+      'end'
+    ),
+    status: normalizeExplicitSeasonStatus(
+      pickField(rec, ['status', 'trang_thai', 'trang_thai_mua'])
+    ),
+    description: pickField(rec, ['description', 'mo_ta', 'mo_ta_mua_giai']) || null,
+    hasRichMeta: true,
+  };
+}
+
+function extractSeasonHintFromRow(rec: Record<string, unknown>): SeasonMetaDraft | null {
+  const seasonObj = asPlainRecord(rec.season);
+  const seasonMetaObj = asPlainRecord(rec.season_meta);
+
+  const name =
+    pickField(rec, ['mua_giai', 'season', 'season_name', 'ten_mua_giai']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['name', 'ten', 'ten_mua_giai']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['name', 'ten', 'ten_mua_giai']) : '');
+
+  const slug =
+    pickField(rec, ['slug_mua_giai', 'season_slug']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['slug', 'season_slug']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['slug', 'season_slug']) : '') ||
+    null;
+
+  if (!name && !slug) return null;
+
+  const startRaw =
+    pickField(rec, ['ngay_bat_dau_mua', 'season_start_date']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['start_date', 'ngay_bat_dau']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['start_date', 'ngay_bat_dau']) : '');
+  const endRaw =
+    pickField(rec, ['ngay_ket_thuc_mua', 'season_end_date']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['end_date', 'ngay_ket_thuc']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['end_date', 'ngay_ket_thuc']) : '');
+  const statusRaw =
+    pickField(rec, ['trang_thai_mua', 'season_status']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['status', 'trang_thai']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['status', 'trang_thai']) : '');
+  const description =
+    pickField(rec, ['mo_ta_mua_giai', 'season_description']) ||
+    (seasonMetaObj ? pickField(seasonMetaObj, ['description', 'mo_ta']) : '') ||
+    (seasonObj ? pickField(seasonObj, ['description', 'mo_ta']) : '') ||
+    null;
+
+  const start_date = parseSeasonDateValue(startRaw, 'start');
+  const end_date = parseSeasonDateValue(endRaw, 'end');
+  const status = normalizeExplicitSeasonStatus(statusRaw);
+  const hasRichMeta = Boolean(
+    slug || start_date || end_date || status !== null || description || seasonMetaObj || seasonObj
+  );
+
+  return {
+    name,
+    slug,
+    start_date,
+    end_date,
+    status,
+    description,
+    hasRichMeta,
+  };
+}
+
+function mergeSeasonDraft(registry: SeasonMetaDraft[], hint: SeasonMetaDraft | null) {
+  if (!hint || (!hint.name && !hint.slug)) return;
+  const normSlug = hint.slug ? hint.slug.toLowerCase() : '';
+  const normName = hint.name ? hint.name.toLowerCase() : '';
+
+  const existing = registry.find(
+    (d) =>
+      (normSlug && d.slug && d.slug.toLowerCase() === normSlug) ||
+      (normName && d.name && d.name.toLowerCase() === normName)
+  );
+  if (!existing) {
+    registry.push({ ...hint });
+    return;
+  }
+  if (!existing.name && hint.name) existing.name = hint.name;
+  if (!existing.slug && hint.slug) existing.slug = hint.slug;
+  if (!existing.start_date && hint.start_date) existing.start_date = hint.start_date;
+  if (!existing.end_date && hint.end_date) existing.end_date = hint.end_date;
+  if (existing.status === null && hint.status !== null) existing.status = hint.status;
+  if (!existing.description && hint.description) existing.description = hint.description;
+  if (hint.hasRichMeta) existing.hasRichMeta = true;
+}
+
+function findSeasonDraft(
+  registry: SeasonMetaDraft[],
+  hint: SeasonMetaDraft | null
+): SeasonMetaDraft | null {
+  if (!hint) return null;
+  const normSlug = hint.slug ? hint.slug.toLowerCase() : '';
+  const normName = hint.name ? hint.name.toLowerCase() : '';
+  return (
+    registry.find(
+      (d) =>
+        (normSlug && d.slug && d.slug.toLowerCase() === normSlug) ||
+        (normName && d.name && d.name.toLowerCase() === normName)
+    ) || null
+  );
+}
+
 export function parseScheduleImportContent(
   content: string,
   filename = ''
-): { rows: ParsedScheduleImportRow[]; error?: string } {
+): { rows: ParsedScheduleImportRow[]; seasons?: ExportedSeasonMeta[]; error?: string } {
   const trimmed = String(content || '').replace(/^\uFEFF/, '').trim();
   if (!trimmed) {
     return { rows: [], error: 'File import đang trống.' };
   }
 
   let rawObjects: Record<string, unknown>[] = [];
+  let rawSeasons: Record<string, unknown>[] = [];
   const looksLikeJson =
     filename.toLowerCase().endsWith('.json') ||
     trimmed.startsWith('{') ||
@@ -385,8 +697,19 @@ export function parseScheduleImportContent(
       const parsed = JSON.parse(trimmed);
       if (Array.isArray(parsed)) {
         rawObjects = parsed;
-      } else if (parsed && Array.isArray(parsed.tournaments)) {
-        rawObjects = parsed.tournaments;
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.seasons)) {
+          rawSeasons = parsed.seasons.filter(
+            (s: unknown): s is Record<string, unknown> => Boolean(asPlainRecord(s))
+          );
+        }
+        if (Array.isArray(parsed.tournaments)) {
+          rawObjects = parsed.tournaments;
+        } else if (rawSeasons.length > 0) {
+          rawObjects = [];
+        } else {
+          return { rows: [], error: 'JSON không đúng định dạng lịch giải đấu (thiếu mảng tournaments).' };
+        }
       } else {
         return { rows: [], error: 'JSON không đúng định dạng lịch giải đấu (thiếu mảng tournaments).' };
       }
@@ -401,6 +724,16 @@ export function parseScheduleImportContent(
     rawObjects = csv.rows;
   }
 
+  const seasonRegistry: SeasonMetaDraft[] = [];
+  for (const sRec of rawSeasons) {
+    mergeSeasonDraft(seasonRegistry, extractSeasonHintFromTopLevelItem(sRec));
+  }
+
+  const rowHints = rawObjects.map((rec) => extractSeasonHintFromRow(rec));
+  for (const hint of rowHints) {
+    mergeSeasonDraft(seasonRegistry, hint);
+  }
+
   const rows: ParsedScheduleImportRow[] = rawObjects.map((rec, idx) => {
     const name = pickField(rec, ['ten_giai_dau', 'name', 'title', 'tournament', 'giai_dau']);
     const rawStart = pickField(rec, ['start_date', 'ngay_utc_7', 'ngay', 'date']);
@@ -410,7 +743,23 @@ export function parseScheduleImportContent(
     const rawStatus = pickField(rec, ['trang_thai', 'status']);
     const rawRounds = pickField(rec, ['so_round', 'total_rounds', 'rounds']);
     const rawChallonge = pickField(rec, ['link_challonge', 'challonge_url', 'challonge', 'challonge_slug']);
-    const rawSeason = pickField(rec, ['mua_giai', 'season']);
+
+    const rowHint = rowHints[idx];
+    const mergedDraft = findSeasonDraft(seasonRegistry, rowHint);
+    const resolvedSeasonName = (mergedDraft?.name || rowHint?.name || '').trim() || null;
+    const hasRich = Boolean(mergedDraft?.hasRichMeta);
+    const seasonSlug = hasRich ? mergedDraft?.slug || null : null;
+    const seasonMeta: ExportedSeasonMeta | null =
+      hasRich && mergedDraft && (mergedDraft.name || mergedDraft.slug)
+        ? {
+            name: mergedDraft.name,
+            slug: mergedDraft.slug,
+            start_date: mergedDraft.start_date,
+            end_date: mergedDraft.end_date,
+            status: mergedDraft.status || 'upcoming',
+            description: mergedDraft.description,
+          }
+        : null;
 
     const parsedDate = parseFlexibleDateAndTime(rawStart, rawTime);
     const roundsNum = rawRounds ? Number(rawRounds) : 0;
@@ -439,13 +788,26 @@ export function parseScheduleImportContent(
       total_rounds: Number.isFinite(roundsNum) ? Math.max(0, Math.floor(roundsNum)) : 0,
       challonge_url: challongeUrl,
       challonge_slug: slug,
-      season: rawSeason || null,
+      season: resolvedSeasonName,
+      season_slug: seasonSlug,
+      season_meta: seasonMeta,
       valid: !error,
       error: error || undefined,
     };
   });
 
-  return { rows };
+  const exportedSeasons: ExportedSeasonMeta[] = seasonRegistry
+    .filter((d) => d.hasRichMeta && (d.name || d.slug))
+    .map((d) => ({
+      name: d.name,
+      slug: d.slug,
+      start_date: d.start_date,
+      end_date: d.end_date,
+      status: d.status || 'upcoming',
+      description: d.description,
+    }));
+
+  return exportedSeasons.length > 0 ? { rows, seasons: exportedSeasons } : { rows };
 }
 
 export interface ScheduleMonthOption {

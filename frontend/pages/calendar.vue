@@ -459,10 +459,16 @@ function showToast(type: 'success' | 'error', message: string) {
   }, 4000);
 }
 
-async function handleScheduleImported(res: { message: string }) {
+async function handleScheduleImported(res: { message: string; errors?: string[] }) {
   importModalOpen.value = false;
   dataStore.invalidateAll();
   await dataStore.ensureTournaments(activeSeasonId.value, { force: true });
+  if (res.errors && res.errors.length > 0) {
+    const previewErrors = res.errors.slice(0, 3).join(' | ');
+    const more = res.errors.length > 3 ? ` (+${res.errors.length - 3} lỗi khác)` : '';
+    showToast('error', `${res.message} Chi tiết: ${previewErrors}${more}`);
+    return;
+  }
   showToast('success', res.message);
 }
 

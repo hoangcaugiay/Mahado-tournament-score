@@ -162,6 +162,17 @@
               </p>
             </div>
 
+            <!-- Season-only preview (when JSON contains seasons without tournament rows) -->
+            <div
+              v-if="parsedRows.length === 0 && parsedSeasons.length > 0"
+              class="rounded-xl border border-accent/30 bg-accent/10 px-3.5 py-2.5 text-xs text-ink-soft"
+            >
+              Phát hiện <strong class="text-ink">{{ parsedSeasons.length }}</strong> mùa giải trong file:
+              <span class="font-medium text-ink">
+                {{ parsedSeasons.map((s) => s.name).join(', ') }}
+              </span>
+            </div>
+
             <!-- Preview table -->
             <div v-if="parsedRows.length > 0" class="space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -169,6 +180,9 @@
                   Xem trước dữ liệu ({{ filteredParsedRows.length }}/{{ parsedRows.length }} dòng)
                 </span>
                 <div class="flex items-center gap-3 tabular-nums">
+                  <span v-if="seasonsToSend && seasonsToSend.length > 0" class="font-semibold text-accent">
+                    {{ seasonsToSend.length }} mùa giải
+                  </span>
                   <span class="font-semibold text-win">{{ validRows.length }} hợp lệ</span>
                   <span v-if="invalidCount > 0" class="font-semibold text-loss">
                     {{ invalidCount }} lỗi
@@ -229,13 +243,19 @@
             <button
               type="button"
               class="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-950"
-              :disabled="importing || validRows.length === 0"
+              :disabled="importing || !canImport"
               @click="confirmImport"
             >
               <Loader2 v-if="importing" class="h-4 w-4 animate-spin" />
               <Upload v-else class="h-4 w-4" />
               <span>
-                {{ importing ? 'Đang import...' : `Xác nhận Import (${validRows.length} giải)` }}
+                {{
+                  importing
+                    ? 'Đang import...'
+                    : validRows.length > 0
+                      ? `Xác nhận Import (${validRows.length} giải)`
+                      : `Xác nhận Import (${seasonsToSend?.length || 0} mùa)`
+                }}
               </span>
             </button>
           </div>
@@ -248,12 +268,14 @@
 <script setup lang="ts">
 import { AlertCircle, Download, Loader2, Upload, X } from 'lucide-vue-next';
 import { extractApiError } from '~/composables/useApi';
+import { useSeasonsStore } from '~/stores/seasons';
 import type { Season } from '~/types';
 import {
   buildScheduleTemplateCsv,
   downloadTextFile,
   exportScheduleToJson,
   parseScheduleImportContent,
+  type ExportedSeasonMeta,
   type ParsedScheduleImportRow,
 } from '~/utils/exportImport';
 
@@ -265,10 +287,26 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  imported: [result: { message: string; created: number; updated: number; skipped: number }];
+  imported: [
+    result: {
+      message: string;
+      created: number;
+      updated: number;
+      skipped: number;
+      seasonsCreated?: number;
+      createdSeasons?: Array<{
+        documentId: string;
+        name: string;
+        slug: string;
+        status: string;
+      }>;
+      errors?: string[];
+    },
+  ];
 }>();
 
 const api = useApi();
+const seasonsStore = useSeasonsStore();
 
 const targetSeasonId = ref('');
 const duplicateMode = ref<'skip' | 'update'>('skip');
@@ -276,6 +314,7 @@ const rangeFrom = ref('');
 const rangeTo = ref('');
 const selectedFilename = ref('');
 const parsedRows = ref<ParsedScheduleImportRow[]>([]);
+const parsedSeasons = ref<ExportedSeasonMeta[]>([]);
 const errorMsg = ref('');
 const importing = ref(false);
 
@@ -296,6 +335,35 @@ const filteredParsedRows = computed(() => {
 const validRows = computed(() => filteredParsedRows.value.filter((r) => r.valid));
 const invalidCount = computed(() => filteredParsedRows.value.length - validRows.value.length);
 
+const seasonsToSend = computed<ExportedSeasonMeta[] | undefined>(() => {
+  if (targetSeasonId.value) return undefined;
+  if (parsedSeasons.value.length === 0) return undefined;
+  if (parsedRows.value.length === 0 || (!rangeFrom.value && !rangeTo.value)) {
+    return parsedSeasons.value;
+  }
+
+  const referencedSlugs = new Set(
+    validRows.value
+      .map((r) => (r.season_slug || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const referencedNames = new Set(
+    validRows.value
+      .map((r) => (r.season || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  return parsedSeasons.value.filter((s) => {
+    const slugMatch = s.slug && referencedSlugs.has(s.slug.trim().toLowerCase());
+    const nameMatch = s.name && referencedNames.has(s.name.trim().toLowerCase());
+    return Boolean(slugMatch || nameMatch);
+  });
+});
+
+const canImport = computed(
+  () => validRows.value.length > 0 || (seasonsToSend.value?.length ?? 0) > 0
+);
+
 function resetState() {
   targetSeasonId.value = props.defaultSeasonId || '';
   duplicateMode.value = 'skip';
@@ -303,6 +371,7 @@ function resetState() {
   rangeTo.value = '';
   selectedFilename.value = '';
   parsedRows.value = [];
+  parsedSeasons.value = [];
   errorMsg.value = '';
 }
 
@@ -319,12 +388,15 @@ async function handleFileSelect(event: Event) {
     if (res.error) {
       errorMsg.value = res.error;
       parsedRows.value = [];
+      parsedSeasons.value = [];
     } else {
       parsedRows.value = res.rows;
+      parsedSeasons.value = res.seasons || [];
     }
   } catch {
     errorMsg.value = 'Không thể đọc tệp đã chọn.';
     parsedRows.value = [];
+    parsedSeasons.value = [];
   } finally {
     input.value = '';
   }
@@ -375,14 +447,18 @@ function downloadSampleJson() {
 }
 
 async function confirmImport() {
-  if (validRows.value.length === 0) return;
+  if (!canImport.value) return;
   importing.value = true;
   errorMsg.value = '';
+  const isOverride = Boolean(targetSeasonId.value);
   try {
     const res = await api.importSchedule({
       seasonId: targetSeasonId.value || null,
-      overrideSeason: Boolean(targetSeasonId.value),
+      overrideSeason: isOverride,
       duplicateMode: duplicateMode.value,
+      ...(isOverride || !seasonsToSend.value?.length
+        ? {}
+        : { seasons: seasonsToSend.value }),
       items: validRows.value.map((r) => ({
         name: r.name,
         start_date: r.start_date,
@@ -393,8 +469,23 @@ async function confirmImport() {
         challonge_url: r.challonge_url,
         challonge_slug: r.challonge_slug,
         season: r.season,
+        ...(isOverride
+          ? {}
+          : {
+              season_slug: r.season_slug ?? null,
+              season_start_date: r.season_meta?.start_date ?? null,
+              season_end_date: r.season_meta?.end_date ?? null,
+              season_status: r.season_meta?.status ?? null,
+              season_description: r.season_meta?.description ?? null,
+              season_meta: r.season_meta ?? null,
+            }),
       })),
     });
+    try {
+      await seasonsStore.fetchSeasons(true);
+    } catch {
+      // Non-blocking refresh: import already succeeded on backend
+    }
     emit('imported', res);
   } catch (err) {
     errorMsg.value = extractApiError(err);
