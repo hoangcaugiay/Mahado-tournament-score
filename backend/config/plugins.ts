@@ -3,7 +3,7 @@ export default ({ env }: { env: any }) => ({
     config: {
       jwtSecret: env('JWT_SECRET'),
       jwt: {
-        expiresIn: '7d',
+        expiresIn: env('JWT_EXPIRES_IN', '30d'),
       },
     },
   },

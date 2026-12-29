@@ -8,8 +8,10 @@ import {
 } from '../../../utils/challonge';
 import {
   normalizeScoringRule,
+  normalizeTournamentFormat,
 } from '../../../utils/scoring';
 import { syncParsedChallongeIntoTournament } from '../../../utils/challonge-sync';
+import { sanitizeImportedScheduleItem, ScheduleImportItem } from '../../../utils/import-helpers';
 
 function getChallongeCredentials(): ChallongeCredentials {
   return {
@@ -103,6 +105,7 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
         return ctx.badRequest('Tên giải đấu phải có ít nhất 2 ký tự hoặc nhập Link Challonge.');
       }
       data.name = trimmedName;
+      data.format = normalizeTournamentFormat(data.format);
       if (!data.start_date) data.start_date = new Date().toISOString();
       if (!data.status) data.status = 'upcoming';
       if (data.total_rounds == null) data.total_rounds = 0;
@@ -127,6 +130,7 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
     }
 
     data.name = resolvedName;
+    data.format = normalizeTournamentFormat(data.format);
     data.challonge_slug = slug;
     data.status = data.status || parsed.tournamentStatus || 'upcoming';
     data.start_date = data.start_date || parsed.tournamentStartDate || new Date().toISOString();
@@ -153,6 +157,15 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
         sync: syncResult,
       },
     };
+  },
+
+  async update(ctx) {
+    const body = (ctx.request.body ||= {});
+    const data = (body.data ||= {});
+    if (data.format !== undefined) {
+      data.format = normalizeTournamentFormat(data.format);
+    }
+    return await super.update(ctx);
   },
 
   async importChallonge(ctx) {
@@ -200,5 +213,119 @@ export default factories.createCoreController('api::tournament.tournament', ({ s
       body.challonge_url,
       { syncName: Boolean(body.sync_name) }
     );
+  },
+
+  async importSchedule(ctx) {
+    const body = (ctx.request.body || {}) as {
+      seasonId?: string | null;
+      overrideSeason?: boolean;
+      duplicateMode?: 'skip' | 'update';
+      items?: ScheduleImportItem[];
+    };
+
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (items.length === 0) {
+      return ctx.badRequest('Danh sách lịch giải cần import đang trống.');
+    }
+
+    const duplicateMode = body.duplicateMode === 'update' ? 'update' : 'skip';
+
+    const allSeasons = await strapi.documents('api::season.season').findMany({
+      sort: ['start_date:desc'],
+      limit: 200,
+    });
+
+    const resolveSeasonDocId = (hint?: string | null): string | null => {
+      const target = String(hint || '').trim();
+      if (!target) return null;
+      const found = allSeasons.find(
+        (s: any) =>
+          s.documentId === target ||
+          s.slug === target ||
+          String(s.name || '').trim().toLowerCase() === target.toLowerCase()
+      );
+      return found?.documentId || null;
+    };
+
+    const defaultSeasonDocId =
+      resolveSeasonDocId(body.seasonId) ||
+      allSeasons.find((s: any) => s.status === 'active')?.documentId ||
+      null;
+
+    const existingTournaments = await strapi
+      .documents('api::tournament.tournament')
+      .findMany({ limit: 1000 });
+
+    const byKey = new Map<string, any>();
+    const byChallonge = new Map<string, any>();
+    for (const t of existingTournaments) {
+      const day = t.start_date ? String(t.start_date).slice(0, 10) : '';
+      const key = `${String(t.name || '').trim().toLowerCase()}::${day}`;
+      byKey.set(key, t);
+      if (t.challonge_slug) {
+        byChallonge.set(String(t.challonge_slug).trim().toLowerCase(), t);
+      }
+    }
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const rawItem = items[i];
+      const check = sanitizeImportedScheduleItem(rawItem);
+      if (!check.valid || !check.data) {
+        errors.push(`Dòng ${i + 1}: ${check.error || 'Dữ liệu không hợp lệ.'}`);
+        continue;
+      }
+
+      const clean = check.data;
+      const explicitSeasonDocId = resolveSeasonDocId(body.seasonId);
+      const seasonDocId =
+        body.overrideSeason && explicitSeasonDocId
+          ? explicitSeasonDocId
+          : resolveSeasonDocId(rawItem.season) || defaultSeasonDocId;
+      const day = clean.start_date.slice(0, 10);
+      const matchKey = `${clean.name.toLowerCase()}::${day}`;
+      const matchSlug = clean.challonge_slug ? clean.challonge_slug.toLowerCase() : '';
+      const existing =
+        (matchSlug && byChallonge.get(matchSlug)) || byKey.get(matchKey) || null;
+
+      if (existing) {
+        if (duplicateMode === 'skip') {
+          skipped += 1;
+          continue;
+        }
+        await strapi.documents('api::tournament.tournament').update({
+          documentId: existing.documentId,
+          data: {
+            ...clean,
+            scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
+            ...(seasonDocId ? { season: seasonDocId } : {}),
+          },
+        });
+        updated += 1;
+      } else {
+        const createdDoc = await strapi.documents('api::tournament.tournament').create({
+          data: {
+            ...clean,
+            scoring_rule: { ...clean.scoring_rule } as Record<string, number>,
+            ...(seasonDocId ? { season: seasonDocId } : {}),
+          },
+        });
+        byKey.set(matchKey, createdDoc);
+        if (matchSlug) byChallonge.set(matchSlug, createdDoc);
+        created += 1;
+      }
+    }
+
+    return {
+      message: `Import lịch giải hoàn tất: tạo mới ${created}, cập nhật ${updated}, bỏ qua ${skipped}${errors.length ? `, lỗi ${errors.length}` : ''}.`,
+      created,
+      updated,
+      skipped,
+      errors,
+    };
   },
 }));

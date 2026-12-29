@@ -15,7 +15,7 @@
         <PanelLeftOpen v-else class="h-4 w-4" />
       </button>
 
-      <NuxtLink to="/" class="flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <NuxtLink to="/calendar" class="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <span
           class="grid h-7 w-7 place-items-center rounded-md bg-gold font-display text-base font-extrabold leading-none text-zinc-950"
         >
@@ -110,6 +110,7 @@ const hasSidebar = computed(
   () =>
     route.path === '/' ||
     route.path === '/calendar' ||
+    route.path === '/leaderboard' ||
     route.path.startsWith('/tournaments')
 );
 
@@ -128,10 +129,10 @@ const navTabs: NavTab[] = [
     match: (path) => path === '/calendar',
   },
   {
-    to: '/',
+    to: '/leaderboard',
     label: 'Bảng xếp hạng',
     icon: BarChart3,
-    match: (path) => path === '/',
+    match: (path) => path === '/leaderboard',
   },
   {
     to: '/tournaments',

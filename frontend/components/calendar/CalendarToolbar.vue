@@ -42,65 +42,131 @@
     </div>
 
     <!-- Center: Tier filter pills -->
-    <div
-      class="flex flex-wrap items-center gap-1.5"
-      role="group"
-      aria-label="Lọc theo ngạch giải đấu"
-    >
-      <button
-        v-for="pill in tierPills"
-        :key="pill.value"
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-150"
-        :class="
-          tierFilter === pill.value
-            ? pill.activeClass
-            : 'border-line bg-base/60 text-ink-soft hover:border-line-strong hover:bg-elevated/60 hover:text-ink'
-        "
-        :aria-pressed="tierFilter === pill.value"
-        @click="emit('update:tierFilter', pill.value)"
+    <!-- Center: Tier + Format filter pills -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div
+        class="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label="Lọc theo ngạch giải đấu"
       >
-        <span
-          v-if="pill.dotClass"
-          class="h-2 w-2 shrink-0 rounded-full"
-          :class="pill.dotClass"
-          aria-hidden="true"
-        ></span>
-        <span>{{ pill.label }}</span>
-      </button>
+        <button
+          v-for="pill in tierPills"
+          :key="pill.value"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-100"
+          :class="
+            tierFilter === pill.value
+              ? pill.activeClass
+              : 'border-line bg-base/60 text-ink-soft hover:border-line-strong hover:bg-elevated/60 hover:text-ink'
+          "
+          :aria-pressed="tierFilter === pill.value"
+          @click="emit('update:tierFilter', pill.value)"
+        >
+          <span
+            v-if="pill.dotClass"
+            class="h-2 w-2 shrink-0 rounded-full"
+            :class="pill.dotClass"
+            aria-hidden="true"
+          ></span>
+          <span>{{ pill.label }}</span>
+        </button>
+      </div>
+
+      <span class="hidden h-4 w-px bg-line xl:inline-block" aria-hidden="true"></span>
+
+      <div
+        class="flex flex-wrap items-center gap-1 rounded-full border border-line bg-base/60 p-0.5"
+        role="group"
+        aria-label="Lọc theo format giải đấu"
+      >
+        <button
+          v-for="fp in formatPills"
+          :key="fp.value"
+          type="button"
+          class="inline-flex h-7 items-center justify-center rounded-full border text-[11px] font-semibold transition-colors duration-100"
+          :class="[
+            fp.value === 'all' ? 'px-2.5' : 'px-2',
+            formatFilter === fp.value
+              ? fp.activeClass
+              : 'border-transparent text-muted opacity-70 hover:border-line hover:bg-elevated/50 hover:text-ink hover:opacity-100',
+          ]"
+          :aria-pressed="formatFilter === fp.value"
+          :aria-label="fp.value === 'all' ? fp.label : `Format ${fp.label}`"
+          :title="fp.value === 'all' ? fp.label : `Format ${fp.label}`"
+          @click="emit('update:formatFilter', fp.value)"
+        >
+          <span v-if="fp.value === 'all'">{{ fp.label }}</span>
+          <FormatIcon v-else :format="fp.value" size="xs" />
+        </button>
+      </div>
     </div>
 
-    <!-- Right: Admin-only create button -->
-    <div v-if="isAdmin" class="flex items-center justify-end">
+    <!-- Right: Export / Admin Import & Create -->
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <!-- Public Export Modal Trigger -->
       <button
         type="button"
-        class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover dark:text-zinc-950"
-        @click="emit('create')"
+        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-3 text-xs font-semibold text-ink-soft transition-colors duration-100 hover:border-accent/50 hover:bg-elevated hover:text-ink"
+        @click="emit('export')"
       >
-        <Plus class="h-4 w-4" />
-        <span>Thêm giải mới</span>
+        <Download class="h-3.5 w-3.5" />
+        <span>Export</span>
       </button>
+
+      <!-- Admin-only Import & Create -->
+      <div v-if="isAdmin" class="flex items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-elevated/60 px-3 text-xs font-semibold text-ink transition-colors duration-100 hover:border-accent/50 hover:bg-elevated"
+          @click="emit('import')"
+        >
+          <Upload class="h-3.5 w-3.5 text-accent" />
+          <span>Import</span>
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white shadow-sm transition-colors duration-100 hover:bg-accent-hover dark:text-zinc-950"
+          @click="emit('create')"
+        >
+          <Plus class="h-4 w-4" />
+          <span>Thêm giải mới</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, Download, Plus, Upload } from 'lucide-vue-next';
+import { useFormatsStore } from '~/stores/formats';
 import type { CalendarTierFilter } from '~/utils/calendar';
+import type { TournamentFormatFilter } from '~/types';
 
-const props = defineProps<{
-  year: number;
-  month: number;
-  tierFilter: CalendarTierFilter;
-  isAdmin: boolean;
-}>();
+const formatsStore = useFormatsStore();
+
+const props = withDefaults(
+  defineProps<{
+    year: number;
+    month: number;
+    tierFilter: CalendarTierFilter;
+    formatFilter?: TournamentFormatFilter;
+    isAdmin: boolean;
+  }>(),
+  {
+    formatFilter: 'all',
+  }
+);
 
 const emit = defineEmits<{
   'prev-month': [];
   'next-month': [];
   today: [];
   'update:tierFilter': [value: CalendarTierFilter];
+  'update:formatFilter': [value: TournamentFormatFilter];
   create: [];
+  import: [];
+  export: [];
 }>();
 
 const paddedMonth = computed(() => String(props.month).padStart(2, '0'));
@@ -139,4 +205,18 @@ const tierPills: Array<{
       'border-yellow-500/50 bg-yellow-500/15 text-yellow-700 font-semibold dark:text-yellow-300',
   },
 ];
+
+const formatPills = computed(() => [
+  {
+    value: 'all' as TournamentFormatFilter,
+    label: 'Tất cả',
+    activeClass:
+      'border-accent/60 bg-accent/15 text-accent shadow-sm ring-1 ring-accent/25 opacity-100',
+  },
+  ...formatsStore.activeFormats.map((fmt) => ({
+    value: fmt.slug as TournamentFormatFilter,
+    label: fmt.name,
+    activeClass: formatsStore.getFormatPalette(fmt.slug).activeTabClass,
+  })),
+]);
 </script>

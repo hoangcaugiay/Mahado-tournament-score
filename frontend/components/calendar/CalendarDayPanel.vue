@@ -23,14 +23,17 @@
         :key="item.documentId || item.id"
         class="rounded-xl border border-line-strong/80 bg-base/55 p-3.5 transition-colors hover:border-accent/45"
       >
-        <!-- Top row: Tier badge + Status badge -->
+        <!-- Top row: Tier badge + Format badge + Status badge -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span
-            class="inline-flex items-center rounded border px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider"
-            :class="tierBadgeClass(item.tier)"
-          >
-            {{ tierLabel(item.tier) }}
-          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span
+              class="inline-flex items-center rounded border px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider"
+              :class="tierBadgeClass(item.tier)"
+            >
+              {{ tierLabel(item.tier) }}
+            </span>
+            <FormatBadge :format="item.format" size="xs" />
+          </div>
           <StatusBadge :status="item.status" />
         </div>
 
@@ -51,7 +54,7 @@
           </span>
           <span class="inline-flex items-center gap-1">
             <Swords class="h-3.5 w-3.5 text-muted" />
-            {{ item.total_rounds || 0 }} Rounds
+            {{ item.total_rounds > 0 ? `${item.total_rounds} Rounds` : 'Round: Tùy số người' }}
           </span>
         </div>
 

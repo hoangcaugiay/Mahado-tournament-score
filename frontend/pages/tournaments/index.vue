@@ -21,21 +21,43 @@
     <!-- Filter Tabs + Search + List -->
     <template v-else>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex flex-wrap gap-1 self-start rounded-lg border border-line bg-surface p-1">
-          <button
-            v-for="tab in statusTabs"
-            :key="tab.value"
-            type="button"
-            class="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
-            :class="
-              filterStatus === tab.value
-                ? 'border-accent/60 bg-accent/15 text-accent'
-                : 'border-transparent text-muted hover:text-ink'
-            "
-            @click="filterStatus = tab.value"
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex flex-wrap gap-1 self-start rounded-lg border border-line bg-surface p-1">
+            <button
+              v-for="tab in statusTabs"
+              :key="tab.value"
+              type="button"
+              class="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+              :class="
+                filterStatus === tab.value
+                  ? 'border-accent/60 bg-accent/15 text-accent'
+                  : 'border-transparent text-muted hover:text-ink'
+              "
+              @click="filterStatus = tab.value"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+
+          <div
+            class="inline-flex items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
+            role="group"
+            aria-label="Lọc theo format"
           >
-            {{ tab.label }}
-          </button>
+            <button
+              v-for="ft in formatFilterTabs"
+              :key="ft.value"
+              type="button"
+              :aria-label="ft.value === 'all' ? ft.compactLabel : `Format ${ft.compactLabel}`"
+              :title="ft.value === 'all' ? ft.compactLabel : `Format ${ft.compactLabel}`"
+              class="inline-flex h-8 items-center justify-center rounded-md border text-xs font-semibold transition-colors duration-100"
+              :class="[ft.value === 'all' ? 'px-2.5' : 'px-2', formatPillClass(ft.value)]"
+              @click="filterFormat = ft.value"
+            >
+              <span v-if="ft.value === 'all'">{{ ft.compactLabel }}</span>
+              <FormatIcon v-else :format="ft.value" size="sm" />
+            </button>
+          </div>
         </div>
 
         <div class="relative w-full sm:w-64">
@@ -114,10 +136,12 @@
 <script setup lang="ts">
 import { Search } from 'lucide-vue-next';
 import { useSeasonsStore } from '~/stores/seasons';
+import { useFormatsStore } from '~/stores/formats';
 import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
-import type { Tournament, TournamentStatus } from '~/types';
+import type { Tournament, TournamentFormatFilter, TournamentStatus } from '~/types';
 import {
+  matchesFormatFilter,
   matchesTierFilter,
   SIDEBAR_TIER_GROUPS,
   tierToGroupKey,
@@ -125,9 +149,16 @@ import {
 
 const route = useRoute();
 const seasonsStore = useSeasonsStore();
+const formatsStore = useFormatsStore();
 const dataStore = useTournamentDataStore();
 
+const formatFilterTabs = computed(() => [
+  { value: 'all', compactLabel: 'Tất cả' },
+  ...formatsStore.activeFormats.map((f) => ({ value: f.slug, compactLabel: f.name })),
+]);
+
 const filterStatus = ref<TournamentStatus | ''>('');
+const filterFormat = ref<TournamentFormatFilter>('all');
 const searchQuery = ref('');
 const fetching = ref(false);
 const errorMsg = ref('');
@@ -179,11 +210,22 @@ const filteredTournaments = computed(() => {
     if (activeTierFilter.value && !matchesTierFilter(t.tier, activeTierFilter.value)) {
       return false;
     }
+    if (!matchesFormatFilter(t.format, filterFormat.value)) return false;
     if (filterStatus.value && t.status !== filterStatus.value) return false;
     if (q && !t.name.toLowerCase().includes(q)) return false;
     return true;
   });
 });
+
+function formatPillClass(value: TournamentFormatFilter) {
+  if (filterFormat.value !== value) {
+    return 'border-transparent text-muted opacity-70 hover:border-line hover:bg-elevated/50 hover:text-ink hover:opacity-100';
+  }
+  if (value === 'all') {
+    return 'border-accent/60 bg-accent/15 text-accent shadow-sm ring-1 ring-accent/25 opacity-100';
+  }
+  return formatsStore.getFormatPalette(value).activeTabClass;
+}
 
 const groupedTournaments = computed(() => {
   const groups = SIDEBAR_TIER_GROUPS.map((meta) => ({

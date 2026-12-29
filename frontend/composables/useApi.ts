@@ -16,6 +16,10 @@ import type {
   Tournament,
   TournamentStatus,
   TournamentTier,
+  TournamentFormat,
+  TournamentFormatFilter,
+  TournamentFormatItem,
+  FormatColorPreset,
 } from '~/types';
 import { useAuthStore } from '~/stores/auth';
 
@@ -107,9 +111,67 @@ export function useApi() {
     });
   }
 
-  function getLeaderboard(seasonId?: string) {
+  function getTournamentFormats() {
+    return fetchAllPages<TournamentFormatItem>('/tournament-formats', {
+      'populate[icon]': 'true',
+      'sort[0]': 'sort_order:asc',
+      'sort[1]': 'id:asc',
+    });
+  }
+
+  function createTournamentFormat(payload: {
+    name: string;
+    slug?: string;
+    short_label?: string | null;
+    color?: FormatColorPreset | string;
+    icon?: number | null;
+    icon_url?: string | null;
+    sort_order?: number;
+    is_active?: boolean;
+  }) {
+    return request<StrapiSingleResponse<TournamentFormatItem>>('/tournament-formats', {
+      method: 'POST',
+      body: { data: payload },
+      authRequired: true,
+    });
+  }
+
+  function updateTournamentFormat(
+    documentId: string,
+    payload: Partial<{
+      name: string;
+      slug: string;
+      short_label: string | null;
+      color: FormatColorPreset | string;
+      icon: number | null;
+      icon_url: string | null;
+      sort_order: number;
+      is_active: boolean;
+    }>
+  ) {
+    return request<StrapiSingleResponse<TournamentFormatItem>>(
+      `/tournament-formats/${documentId}`,
+      {
+        method: 'PUT',
+        body: { data: payload },
+        authRequired: true,
+      }
+    );
+  }
+
+  function deleteTournamentFormat(documentId: string) {
+    return request(`/tournament-formats/${documentId}`, {
+      method: 'DELETE',
+      authRequired: true,
+    });
+  }
+
+  function getLeaderboard(seasonId?: string, format?: TournamentFormatFilter) {
+    const query: Record<string, string> = {};
+    if (seasonId) query.seasonId = seasonId;
+    if (format && format !== 'all') query.format = format;
     return request<LeaderboardResponse>('/leaderboard', {
-      query: seasonId ? { seasonId } : undefined,
+      query: Object.keys(query).length ? query : undefined,
     });
   }
 
@@ -188,9 +250,16 @@ export function useApi() {
     });
   }
 
-  function getPlayerHistory(playerId: string, seasonId?: string) {
+  function getPlayerHistory(
+    playerId: string,
+    seasonId?: string,
+    format?: TournamentFormatFilter
+  ) {
+    const query: Record<string, string> = {};
+    if (seasonId) query.seasonId = seasonId;
+    if (format && format !== 'all') query.format = format;
     return request<PlayerHistoryResponse>(`/players/${playerId}/history`, {
-      query: seasonId ? { seasonId } : undefined,
+      query: Object.keys(query).length ? query : undefined,
     });
   }
 
@@ -242,6 +311,7 @@ export function useApi() {
     start_date?: string | null;
     status?: TournamentStatus;
     tier?: TournamentTier;
+    format?: TournamentFormat;
     total_rounds?: number;
     scoring_rule?: ScoringRule;
     season?: string | null;
@@ -296,6 +366,7 @@ export function useApi() {
       start_date: string;
       status: TournamentStatus;
       tier: TournamentTier;
+      format: TournamentFormat;
       total_rounds: number;
       scoring_rule: ScoringRule;
       season: string | null;
@@ -330,6 +401,64 @@ export function useApi() {
     }>(`/tournaments/${documentId}/import-challonge`, {
       method: 'POST',
       body: payload || {},
+      authRequired: true,
+    });
+  }
+
+  function importSchedule(payload: {
+    seasonId?: string | null;
+    overrideSeason?: boolean;
+    duplicateMode?: 'skip' | 'update';
+    items: Array<{
+      name: string;
+      start_date: string;
+      tier?: string | null;
+      format?: string | null;
+      status?: string | null;
+      total_rounds?: number | null;
+      challonge_url?: string | null;
+      challonge_slug?: string | null;
+      season?: string | null;
+    }>;
+  }) {
+    return request<{
+      message: string;
+      created: number;
+      updated: number;
+      skipped: number;
+      errors: string[];
+    }>('/tournaments/import-schedule', {
+      method: 'POST',
+      body: payload,
+      authRequired: true,
+    });
+  }
+
+  function importLeaderboard(payload: {
+    seasonId?: string | null;
+    format?: string | null;
+    tournamentName?: string | null;
+    entries: Array<{
+      name: string;
+      nickname?: string | null;
+      challonge_username?: string | null;
+      wins: number;
+      draws: number;
+      losses: number;
+      byes?: number;
+      total_points: number;
+    }>;
+  }) {
+    return request<{
+      message: string;
+      tournamentDocumentId: string;
+      tournamentName: string;
+      playersCount: number;
+      createdPlayersCount: number;
+      scoresCount: number;
+    }>('/leaderboard/import', {
+      method: 'POST',
+      body: payload,
       authRequired: true,
     });
   }
@@ -430,6 +559,10 @@ export function useApi() {
     baseUrl,
     getMediaUrl,
     getSeasons,
+    getTournamentFormats,
+    createTournamentFormat,
+    updateTournamentFormat,
+    deleteTournamentFormat,
     getLeaderboard,
     getSyncVersion,
     getTournaments,
@@ -446,6 +579,8 @@ export function useApi() {
     deleteTournament,
     previewChallonge,
     importChallonge,
+    importSchedule,
+    importLeaderboard,
     createPlayer,
     updatePlayer,
     deletePlayer,

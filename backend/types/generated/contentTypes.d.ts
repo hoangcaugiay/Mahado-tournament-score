@@ -620,6 +620,49 @@ export interface ApiSeasonSeason extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiTournamentFormatTournamentFormat
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_formats';
+  info: {
+    description: 'C\u00E1c lo\u1EA1i format gi\u1EA3i \u0111\u1EA5u (EDISON, HAT, GOAT, ...)';
+    displayName: 'Tournament Format';
+    pluralName: 'tournament-formats';
+    singularName: 'tournament-format';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    color: Schema.Attribute.String & Schema.Attribute.DefaultTo<'cyan'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    icon: Schema.Attribute.Media<'images'>;
+    icon_url: Schema.Attribute.String;
+    is_active: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-format.tournament-format'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        minLength: 1;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    short_label: Schema.Attribute.String;
+    slug: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    sort_order: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
   collectionName: 'tournaments';
   info: {
@@ -637,6 +680,9 @@ export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    format: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'edison'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1222,6 +1268,7 @@ declare module '@strapi/strapi' {
       'api::player.player': ApiPlayerPlayer;
       'api::round-score.round-score': ApiRoundScoreRoundScore;
       'api::season.season': ApiSeasonSeason;
+      'api::tournament-format.tournament-format': ApiTournamentFormatTournamentFormat;
       'api::tournament.tournament': ApiTournamentTournament;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;

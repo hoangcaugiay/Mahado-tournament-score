@@ -141,25 +141,80 @@ const TOURNAMENT_3_ROUNDS: PairMatch[][] = [
   ],
 ];
 
-export async function backfillTournamentTiers(strapi: any) {
-  const missing = await strapi.documents('api::tournament.tournament').findMany({
-    filters: {
-      tier: { $null: true },
+export async function ensureDefaultFormats(strapi: any) {
+  const defaults = [
+    {
+      name: 'EDISON',
+      slug: 'edison',
+      short_label: 'EDI',
+      color: 'cyan',
+      icon_url: '/images/formats/edison-dandy.webp',
+      sort_order: 1,
+      is_active: true,
     },
+    {
+      name: 'HAT',
+      slug: 'hat',
+      short_label: 'HAT',
+      color: 'purple',
+      icon_url: '/images/formats/hat-morall.webp',
+      sort_order: 2,
+      is_active: true,
+    },
+  ];
+
+  const existing = await strapi.documents('api::tournament-format.tournament-format').findMany({
+    limit: 200,
+  });
+  const bySlug = new Set(existing.map((f: any) => String(f.slug || '').toLowerCase()));
+
+  let created = 0;
+  for (const item of defaults) {
+    if (!bySlug.has(item.slug)) {
+      await strapi.documents('api::tournament-format.tournament-format').create({
+        data: item,
+      });
+      created += 1;
+    }
+  }
+  if (created > 0) {
+    strapi.log.info(`[bootstrap] Đã khởi tạo ${created} format mặc định (EDISON, HAT).`);
+  }
+  return created;
+}
+
+export async function backfillTournamentTiers(strapi: any) {
+  const allTournaments = await strapi.documents('api::tournament.tournament').findMany({
     limit: 500,
   });
 
-  if (missing.length === 0) return 0;
+  let updatedTierCount = 0;
+  let updatedFormatCount = 0;
 
-  for (const t of missing) {
-    await strapi.documents('api::tournament.tournament').update({
-      documentId: t.documentId,
-      data: { tier: 'weekly' },
-    });
+  for (const t of allTournaments) {
+    const patch: Record<string, any> = {};
+    if (!t.tier) {
+      patch.tier = 'weekly';
+      updatedTierCount += 1;
+    }
+    if (!t.format) {
+      patch.format = 'edison';
+      updatedFormatCount += 1;
+    }
+    if (Object.keys(patch).length > 0) {
+      await strapi.documents('api::tournament.tournament').update({
+        documentId: t.documentId,
+        data: patch,
+      });
+    }
   }
 
-  strapi.log.info(`[bootstrap] Đã bổ sung tier mặc định ('weekly') cho ${missing.length} giải đấu.`);
-  return missing.length;
+  if (updatedTierCount > 0 || updatedFormatCount > 0) {
+    strapi.log.info(
+      `[bootstrap] Đã backfill mặc định cho giải đấu (tier: ${updatedTierCount}, format: ${updatedFormatCount}).`
+    );
+  }
+  return updatedTierCount + updatedFormatCount;
 }
 
 async function insertRoundMatches(
@@ -211,6 +266,9 @@ async function insertRoundMatches(
 }
 
 export async function seedDatabase(strapi: any) {
+  if (process.env.AUTO_SEED !== 'true') {
+    return false;
+  }
   const existingSeasons = await strapi.documents('api::season.season').findMany({
     limit: 1,
   });
@@ -279,6 +337,7 @@ export async function seedDatabase(strapi: any) {
       start_date: '2027-01-05T19:00:00.000Z',
       status: 'completed',
       tier: 'weekly',
+      format: 'edison',
       total_rounds: 4,
       scoring_rule: rule1,
       season: season.documentId,
@@ -294,6 +353,7 @@ export async function seedDatabase(strapi: any) {
       start_date: '2027-01-12T19:00:00.000Z',
       status: 'ongoing',
       tier: 'weekly',
+      format: 'hat',
       total_rounds: 3,
       scoring_rule: rule2,
       season: season.documentId,
@@ -329,6 +389,7 @@ export async function seedDatabase(strapi: any) {
       start_date: '2027-01-26T19:00:00.000Z',
       status: 'completed',
       tier: 'monthly',
+      format: 'hat',
       total_rounds: 3,
       scoring_rule: rule3,
       season: season.documentId,
@@ -344,6 +405,7 @@ export async function seedDatabase(strapi: any) {
       start_date: '2027-02-20T13:00:00.000Z',
       status: 'upcoming',
       tier: 'major',
+      format: 'edison',
       total_rounds: 5,
       scoring_rule: rule4,
       season: season.documentId,

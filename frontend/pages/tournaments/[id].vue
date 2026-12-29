@@ -39,22 +39,95 @@
                 >
                   {{ tierLabel(tournament.tier) }}
                 </span>
+                <FormatBadge :format="tournament.format" />
               </div>
               <div class="h-1 w-12 rounded-full bg-orange-500"></div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <button
+                v-if="auth.isAdmin && (tournament.challonge_url || tournament.challonge_slug)"
+                type="button"
+                class="mahado-action-btn mahado-action-accent px-3.5 py-2 text-xs font-semibold"
+                :disabled="syncingChallonge"
+                @click="handleSyncChallonge"
+              >
+                <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': syncingChallonge }" />
+                {{ syncingChallonge ? 'Đang sync…' : 'Sync từ Challonge' }}
+              </button>
+
+              <button
+                v-if="auth.isAdmin"
+                type="button"
+                class="mahado-action-btn mahado-action-neutral px-3 py-2 text-xs font-semibold"
+                @click="toggleChallongeEditor"
+              >
+                <Link2 class="h-3.5 w-3.5" />
+                {{ tournament.challonge_url || tournament.challonge_slug ? 'Đổi link' : 'Gắn link Challonge' }}
+              </button>
+
               <a
                 v-if="tournament.challonge_url"
                 :href="tournament.challonge_url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="mahado-action-btn mahado-action-accent px-3.5 py-2 text-xs font-semibold"
+                class="mahado-action-btn mahado-action-neutral px-3.5 py-2 text-xs font-semibold"
               >
                 Mở trên Challonge
                 <ArrowUpRight class="h-3.5 w-3.5" />
               </a>
             </div>
+          </div>
+
+          <!-- Admin inline Challonge link & sync bar -->
+          <form
+            v-if="auth.isAdmin && showChallongeEditor"
+            class="flex flex-col gap-2 rounded-lg border border-accent/35 bg-accent/5 p-3 sm:flex-row sm:items-center"
+            @submit.prevent="handleSaveAndSyncChallonge"
+          >
+            <div class="relative flex-1">
+              <Link2 class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <input
+                v-model="challongeLinkInput"
+                type="text"
+                placeholder="Dán link Challonge (VD: https://challonge.com/mahado_weekly_12)"
+                class="mahado-input pl-9 text-xs"
+                :disabled="syncingChallonge"
+              />
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="submit"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-50 dark:text-zinc-950"
+                :disabled="syncingChallonge"
+              >
+                <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': syncingChallonge }" />
+                <span>{{ syncingChallonge ? 'Đang lưu & sync…' : 'Lưu & Sync ngay' }}</span>
+              </button>
+              <button
+                type="button"
+                class="mahado-action-btn mahado-action-neutral px-3 py-2 text-xs"
+                :disabled="syncingChallonge"
+                @click="showChallongeEditor = false"
+              >
+                Hủy
+              </button>
+            </div>
+          </form>
+
+          <div
+            v-if="syncFeedback.message"
+            class="flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+            :class="
+              syncFeedback.type === 'success'
+                ? 'border-win/35 bg-win/10 text-win'
+                : 'border-loss/35 bg-loss/10 text-loss'
+            "
+          >
+            <span>{{ syncFeedback.message }}</span>
+            <button type="button" class="text-[11px] underline opacity-80 hover:opacity-100" @click="syncFeedback.message = ''">
+              Đóng
+            </button>
           </div>
 
           <!-- Metadata grid like Challonge summary panel -->
@@ -283,17 +356,22 @@ import {
   ArrowLeft,
   ArrowUpRight,
   LayoutGrid,
+  Link2,
+  RefreshCw,
   Swords,
   Trophy,
   Users,
 } from 'lucide-vue-next';
 import type { MatchResult, RoundScore } from '~/types';
+import { useAuthStore } from '~/stores/auth';
 import { useSeasonsStore } from '~/stores/seasons';
 import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
-import { formatDateTime, formatScoreFixed, tierLabel } from '~/utils/format';
+import { extractChallongeSlug, formatDateTime, formatScoreFixed, tierLabel } from '~/utils/format';
 
 const route = useRoute();
+const api = useApi();
+const auth = useAuthStore();
 const seasonsStore = useSeasonsStore();
 const dataStore = useTournamentDataStore();
 
@@ -301,6 +379,80 @@ const tournamentId = computed(() => String(route.params.id));
 const fetching = ref(false);
 const errorMsg = ref('');
 const viewMode = ref<'matches' | 'standings'>('matches');
+
+const showChallongeEditor = ref(false);
+const challongeLinkInput = ref('');
+const syncingChallonge = ref(false);
+const syncFeedback = reactive<{ type: 'success' | 'error'; message: string }>({
+  type: 'success',
+  message: '',
+});
+
+function toggleChallongeEditor() {
+  showChallongeEditor.value = !showChallongeEditor.value;
+  if (showChallongeEditor.value) {
+    challongeLinkInput.value =
+      tournament.value?.challonge_url || tournament.value?.challonge_slug || '';
+    syncFeedback.message = '';
+  }
+}
+
+async function handleSyncChallonge() {
+  if (!auth.isAdmin || !tournament.value) return;
+  syncingChallonge.value = true;
+  syncFeedback.message = '';
+  try {
+    const res = await api.importChallonge(tournament.value.documentId);
+    dataStore.invalidateAll();
+    await loadData(true);
+    syncFeedback.type = 'success';
+    syncFeedback.message =
+      res.message ||
+      `Đã đồng bộ ${res.participants_count} người chơi (${res.total_rounds} rounds) từ Challonge.`;
+  } catch (err) {
+    syncFeedback.type = 'error';
+    syncFeedback.message = extractApiError(err);
+  } finally {
+    syncingChallonge.value = false;
+  }
+}
+
+async function handleSaveAndSyncChallonge() {
+  if (!auth.isAdmin || !tournament.value) return;
+  const raw = challongeLinkInput.value.trim();
+  const slug = extractChallongeSlug(raw);
+  if (!slug) {
+    syncFeedback.type = 'error';
+    syncFeedback.message = 'Link hoặc slug Challonge không hợp lệ.';
+    return;
+  }
+
+  const challongeUrl = raw.startsWith('http') ? raw : `https://challonge.com/${slug}`;
+  syncingChallonge.value = true;
+  syncFeedback.message = '';
+  try {
+    await api.updateTournament(tournament.value.documentId, {
+      challonge_url: challongeUrl,
+      challonge_slug: slug,
+    });
+    const res = await api.importChallonge(tournament.value.documentId, {
+      challonge_url: challongeUrl,
+      challonge_slug: slug,
+    });
+    showChallongeEditor.value = false;
+    dataStore.invalidateAll();
+    await loadData(true);
+    syncFeedback.type = 'success';
+    syncFeedback.message =
+      res.message ||
+      `Đã gắn link và đồng bộ ${res.participants_count} người chơi (${res.total_rounds} rounds) từ Challonge.`;
+  } catch (err) {
+    syncFeedback.type = 'error';
+    syncFeedback.message = extractApiError(err);
+  } finally {
+    syncingChallonge.value = false;
+  }
+}
 
 const cachedDetail = computed(() => dataStore.getCachedTournamentDetail(tournamentId.value));
 const tournament = computed(() => cachedDetail.value?.tournament || null);

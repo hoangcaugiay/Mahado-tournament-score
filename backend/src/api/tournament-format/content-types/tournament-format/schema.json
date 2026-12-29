@@ -1,0 +1,50 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_formats",
+  "info": {
+    "singularName": "tournament-format",
+    "pluralName": "tournament-formats",
+    "displayName": "Tournament Format",
+    "description": "Các loại format giải đấu (EDISON, HAT, GOAT, ...)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "minLength": 1
+    },
+    "slug": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "short_label": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string",
+      "default": "cyan"
+    },
+    "icon": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "icon_url": {
+      "type": "string"
+    },
+    "sort_order": {
+      "type": "integer",
+      "default": 0
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

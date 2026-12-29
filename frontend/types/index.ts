@@ -1,7 +1,23 @@
 export type SeasonStatus = 'upcoming' | 'active' | 'ended';
 export type TournamentStatus = 'upcoming' | 'ongoing' | 'completed';
 export type TournamentTier = 'weekly' | 'monthly' | 'major' | 'fun';
+export type TournamentFormat = string;
+export type TournamentFormatFilter = string;
+export type FormatColorPreset = 'cyan' | 'purple' | 'amber' | 'emerald' | 'rose';
 export type MatchResult = 'win' | 'draw' | 'loss' | 'bye';
+
+export interface TournamentFormatItem {
+  id: number;
+  documentId: string;
+  name: string;
+  slug: string;
+  short_label?: string | null;
+  color?: FormatColorPreset | string | null;
+  icon?: StrapiMedia | null;
+  icon_url?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+}
 
 export interface ScoringRule {
   win: number;
@@ -52,6 +68,7 @@ export interface Tournament {
   start_date?: string | null;
   status: TournamentStatus;
   tier?: TournamentTier | null;
+  format?: TournamentFormat | null;
   total_rounds: number;
   scoring_rule?: ScoringRule | null;
   season?: Season | null;
@@ -77,6 +94,7 @@ export interface LeaderboardTournamentBreakdown {
   tournament_slug: string;
   tournament_status: TournamentStatus;
   tournament_tier?: TournamentTier;
+  tournament_format?: TournamentFormat;
   start_date: string;
   base_points: number;
   bonus_points: number;
@@ -86,6 +104,18 @@ export interface LeaderboardTournamentBreakdown {
   losses: number;
   byes: number;
   placement: number | null;
+}
+
+export interface FormatBreakdownStats {
+  points: number;
+  base_points: number;
+  bonus_points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  byes: number;
+  win_rate: number;
+  tournaments_count: number;
 }
 
 export interface LeaderboardEntry {
@@ -107,10 +137,12 @@ export interface LeaderboardEntry {
   losses: number;
   byes: number;
   win_rate: number;
+  byFormat?: Record<string, FormatBreakdownStats>;
   tournaments: LeaderboardTournamentBreakdown[];
 }
 
 export interface LeaderboardResponse {
+  format?: TournamentFormatFilter;
   season: Season | null;
   stats: {
     total_players: number;
@@ -124,6 +156,7 @@ export interface LeaderboardResponse {
 
 export interface PlayerHistoryResponse {
   player: Player & { avatar_url: string | null };
+  format?: TournamentFormatFilter;
   summary: {
     total_points: number;
     tournaments_played: number;
@@ -133,6 +166,7 @@ export interface PlayerHistoryResponse {
     byes: number;
     win_rate: number;
   };
+  summaryByFormat?: Record<string, FormatBreakdownStats>;
   seasons: Array<{
     id: number;
     documentId: string;
@@ -153,6 +187,7 @@ export interface PlayerHistoryResponse {
     slug: string;
     start_date: string;
     status: TournamentStatus;
+    format?: TournamentFormat;
     challonge_url: string | null;
     season: Season | null;
     points: number;

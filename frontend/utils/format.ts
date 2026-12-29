@@ -1,4 +1,12 @@
-import type { MatchResult, ScoringRule, Tournament, TournamentTier } from '~/types';
+import type {
+  FormatColorPreset,
+  MatchResult,
+  ScoringRule,
+  Tournament,
+  TournamentFormat,
+  TournamentFormatFilter,
+  TournamentTier,
+} from '~/types';
 
 export const DEFAULT_SCORING_RULE: ScoringRule = {
   win: 1,
@@ -113,6 +121,145 @@ export function tierLabel(tier?: string | null): string {
 export function tierShortLabel(tier?: string | null): string {
   const normalized = normalizeTier(tier);
   return TOURNAMENT_TIERS.find((t) => t.value === normalized)?.shortLabel || 'Weekly';
+}
+
+export interface FormatMeta {
+  value: TournamentFormat;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const TOURNAMENT_FORMATS: FormatMeta[] = [
+  {
+    value: 'edison',
+    label: 'EDISON',
+    shortLabel: 'EDISON',
+    description: 'Format Edison (April 2010)',
+  },
+  {
+    value: 'hat',
+    label: 'HAT',
+    shortLabel: 'HAT',
+    description: 'Format HAT (2014)',
+  },
+];
+
+export const FORMAT_FILTER_TABS: Array<{
+  value: TournamentFormatFilter;
+  label: string;
+  compactLabel: string;
+}> = [
+  { value: 'all', label: 'TỔNG (2 FORMAT)', compactLabel: 'Tất cả' },
+  { value: 'edison', label: 'EDISON', compactLabel: 'EDISON' },
+  { value: 'hat', label: 'HAT', compactLabel: 'HAT' },
+];
+
+export const FORMAT_COLOR_PRESETS: Array<{
+  value: FormatColorPreset;
+  label: string;
+  dotClass: string;
+  badgeClass: string;
+  activeTabClass: string;
+  cardBorderClass: string;
+  titleClass: string;
+}> = [
+  {
+    value: 'cyan',
+    label: 'Xanh Cyan',
+    dotClass: 'bg-accent',
+    badgeClass: 'border-accent/40 bg-accent/15 text-accent',
+    activeTabClass:
+      'border-accent/70 bg-accent/20 text-accent shadow-sm ring-1 ring-accent/35 opacity-100',
+    cardBorderClass: 'border-accent/30',
+    titleClass: 'text-accent',
+  },
+  {
+    value: 'purple',
+    label: 'Tím',
+    dotClass: 'bg-purple-500 dark:bg-purple-400',
+    badgeClass: 'border-purple-500/40 bg-purple-500/15 text-purple-600 dark:text-purple-300',
+    activeTabClass:
+      'border-purple-500/70 bg-purple-500/20 text-purple-600 dark:text-purple-300 shadow-sm ring-1 ring-purple-500/35 opacity-100',
+    cardBorderClass: 'border-purple-500/30',
+    titleClass: 'text-purple-600 dark:text-purple-300',
+  },
+  {
+    value: 'amber',
+    label: 'Vàng Gold',
+    dotClass: 'bg-amber-500 dark:bg-amber-400',
+    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-300',
+    activeTabClass:
+      'border-amber-500/70 bg-amber-500/20 text-amber-600 dark:text-amber-300 shadow-sm ring-1 ring-amber-500/35 opacity-100',
+    cardBorderClass: 'border-amber-500/30',
+    titleClass: 'text-amber-600 dark:text-amber-300',
+  },
+  {
+    value: 'emerald',
+    label: 'Xanh Lá',
+    dotClass: 'bg-emerald-500 dark:bg-emerald-400',
+    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+    activeTabClass:
+      'border-emerald-500/70 bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 shadow-sm ring-1 ring-emerald-500/35 opacity-100',
+    cardBorderClass: 'border-emerald-500/30',
+    titleClass: 'text-emerald-600 dark:text-emerald-300',
+  },
+  {
+    value: 'rose',
+    label: 'Đỏ Hồng',
+    dotClass: 'bg-rose-500 dark:bg-rose-400',
+    badgeClass: 'border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-300',
+    activeTabClass:
+      'border-rose-500/70 bg-rose-500/20 text-rose-600 dark:text-rose-300 shadow-sm ring-1 ring-rose-500/35 opacity-100',
+    cardBorderClass: 'border-rose-500/30',
+    titleClass: 'text-rose-600 dark:text-rose-300',
+  },
+];
+
+export function getFormatColorPalette(color?: string | null) {
+  return (
+    FORMAT_COLOR_PRESETS.find((p) => p.value === color) || FORMAT_COLOR_PRESETS[0]
+  );
+}
+
+export function normalizeTournamentFormat(format?: string | null): TournamentFormat {
+  const normalized = String(format || '').trim().toLowerCase();
+  return normalized || 'edison';
+}
+
+export function normalizeFormatFilter(format?: string | null): TournamentFormatFilter {
+  const normalized = String(format || '').trim().toLowerCase();
+  if (!normalized || normalized === 'all') return 'all';
+  return normalized;
+}
+
+export function formatLabel(format?: string | null): string {
+  const normalized = normalizeTournamentFormat(format);
+  if (normalized === 'hat') return 'HAT';
+  if (normalized === 'edison') return 'EDISON';
+  return normalized.toUpperCase();
+}
+
+export function formatShortLetter(format?: string | null): string {
+  const normalized = normalizeTournamentFormat(format);
+  if (normalized === 'hat') return 'H';
+  if (normalized === 'edison') return 'E';
+  return normalized.slice(0, 3).toUpperCase();
+}
+
+export function formatIconSrc(format?: string | null): string {
+  const normalized = normalizeTournamentFormat(format);
+  if (normalized === 'hat') return '/images/formats/hat-morall.webp';
+  if (normalized === 'edison') return '/images/formats/edison-dandy.webp';
+  return '';
+}
+
+export function matchesFormatFilter(
+  tournamentFormat: string | null | undefined,
+  filter: TournamentFormatFilter | string | undefined
+): boolean {
+  if (!filter || filter === 'all') return true;
+  return normalizeTournamentFormat(tournamentFormat) === normalizeTournamentFormat(filter);
 }
 
 export function computeTournamentSummary(tournament: Tournament): {

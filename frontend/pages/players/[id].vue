@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-8">
     <NuxtLink
-      to="/"
+      to="/leaderboard"
       class="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
     >
       <ArrowLeft class="h-4 w-4" />
@@ -20,7 +20,7 @@
       v-else-if="errorMsg || !history"
       :message="errorMsg || 'Không tìm thấy người chơi.'"
       :retrying="fetching"
-      back-to="/"
+      back-to="/leaderboard"
       back-label="Về bảng xếp hạng"
       @retry="loadPlayer(true)"
     />
@@ -57,37 +57,56 @@
           </div>
         </div>
 
-        <!-- Open inline summary strip -->
-        <dl class="flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-3.5 text-sm">
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Tổng điểm</dt>
-            <dd class="font-display text-2xl font-bold leading-none tabular-nums text-gold">
-              {{ formatPoints(history.summary.total_points) }}
-            </dd>
+        <!-- 3 Format Summary Cards: Tổng (2 Format) / Dandy (EDISON) / Morall (HAT) -->
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div
+            v-for="card in formatSummaryCards"
+            :key="card.key"
+            class="mahado-card flex flex-col justify-between gap-2.5 p-4 transition-colors"
+            :class="card.cardClass"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div v-if="card.key === 'total'" class="flex items-center gap-2">
+                <div class="flex items-center -space-x-1">
+                  <FormatIcon
+                    v-for="fmt in formatsStore.activeFormats.slice(0, 3)"
+                    :key="fmt.slug"
+                    :format="fmt.slug"
+                    size="sm"
+                  />
+                </div>
+                <span class="font-display text-xs font-bold uppercase tracking-wider" :class="card.titleClass">
+                  {{ card.title }}
+                </span>
+              </div>
+              <div v-else class="flex items-center gap-2" :title="card.title" :aria-label="card.title">
+                <FormatIcon :format="card.key" size="md" />
+              </div>
+              <span class="text-xs font-medium tabular-nums text-muted">
+                {{ card.stats.tournaments_count }} giải
+              </span>
+            </div>
+
+            <div class="flex items-baseline justify-between gap-3">
+              <div class="font-display text-2xl font-bold leading-none tabular-nums" :class="card.pointsClass">
+                {{ formatScoreFixed(card.stats.points) }}
+                <span class="ml-0.5 text-xs font-normal text-muted">điểm</span>
+              </div>
+              <div class="text-xs font-semibold tabular-nums">
+                <span class="text-win">{{ card.stats.wins }}</span>
+                <span class="mx-0.5 text-muted/60">–</span>
+                <span class="text-draw">{{ card.stats.draws }}</span>
+                <span class="mx-0.5 text-muted/60">–</span>
+                <span class="text-loss">{{ card.stats.losses }}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between border-t border-line/70 pt-2 text-[11px] tabular-nums text-muted">
+              <span>Tỉ lệ thắng</span>
+              <span class="font-semibold text-ink-soft">{{ card.stats.win_rate.toFixed(2) }}%</span>
+            </div>
           </div>
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Số giải</dt>
-            <dd class="font-display text-xl font-bold leading-none tabular-nums text-ink">
-              {{ history.summary.tournaments_played }}
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">W–D–L</dt>
-            <dd class="font-display text-xl font-bold leading-none tabular-nums">
-              <span class="text-win">{{ history.summary.wins }}</span>
-              <span class="mx-1 text-muted/60">–</span>
-              <span class="text-draw">{{ history.summary.draws }}</span>
-              <span class="mx-1 text-muted/60">–</span>
-              <span class="text-loss">{{ history.summary.losses }}</span>
-            </dd>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <dt class="text-xs font-medium uppercase tracking-wider text-muted">Tỉ lệ thắng</dt>
-            <dd class="font-display text-xl font-bold leading-none tabular-nums text-accent">
-              {{ history.summary.win_rate }}%
-            </dd>
-          </div>
-        </dl>
+        </div>
       </header>
 
       <!-- Per-season summary -->
@@ -122,9 +141,33 @@
 
       <!-- Match history -->
       <section class="space-y-3">
-        <h2 class="font-display text-lg font-bold uppercase tracking-wide text-ink">
-          Lịch sử thi đấu &amp; từng round
-        </h2>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 class="font-display text-lg font-bold uppercase tracking-wide text-ink">
+            Lịch sử thi đấu &amp; từng round
+          </h2>
+
+          <div
+            class="inline-flex items-center gap-1 self-start rounded-lg border border-line bg-surface p-1"
+            role="tablist"
+            aria-label="Lọc lịch sử theo format"
+          >
+            <button
+              v-for="tab in historyFormatTabs"
+              :key="tab.value"
+              type="button"
+              role="tab"
+              :aria-selected="selectedFormat === tab.value"
+              :aria-label="tab.value === 'all' ? tab.compactLabel : `Format ${tab.compactLabel}`"
+              :title="tab.value === 'all' ? tab.compactLabel : `Format ${tab.compactLabel}`"
+              class="inline-flex h-8 items-center justify-center rounded-md border text-xs font-semibold transition-colors duration-100"
+              :class="[tab.value === 'all' ? 'px-3' : 'px-2.5', historyTabClass(tab.value)]"
+              @click="selectFormat(tab.value)"
+            >
+              <span v-if="tab.value === 'all'">{{ tab.compactLabel }}</span>
+              <FormatIcon v-else :format="tab.value" size="sm" />
+            </button>
+          </div>
+        </div>
 
         <div v-if="history.tournaments.length === 0" class="mahado-card px-4 py-14 text-center text-sm text-muted">
           Chưa có lịch sử thi đấu.
@@ -140,6 +183,7 @@
                 >
                   {{ t.name }}
                 </NuxtLink>
+                <FormatBadge :format="t.format" size="xs" />
                 <StatusBadge :status="t.status" />
               </div>
               <div class="mt-0.5 text-xs tabular-nums text-muted">
@@ -186,22 +230,107 @@
 
 <script setup lang="ts">
 import { ArrowLeft } from 'lucide-vue-next';
+import { useFormatsStore } from '~/stores/formats';
 import { useTournamentDataStore } from '~/stores/tournamentData';
 import { extractApiError } from '~/composables/useApi';
-import type { MatchResult } from '~/types';
-import { formatDateTime, formatPoints, getInitials } from '~/utils/format';
+import type { FormatBreakdownStats, MatchResult, TournamentFormatFilter } from '~/types';
+import {
+  formatDateTime,
+  formatPoints,
+  formatScoreFixed,
+  getInitials,
+} from '~/utils/format';
 
 const route = useRoute();
 const api = useApi();
+const formatsStore = useFormatsStore();
 const dataStore = useTournamentDataStore();
 
+const historyFormatTabs = computed(() => [
+  { value: 'all', compactLabel: 'Tất cả' },
+  ...formatsStore.activeFormats.map((f) => ({ value: f.slug, compactLabel: f.name })),
+]);
+
 const playerId = computed(() => String(route.params.id));
-const history = computed(() => dataStore.getCachedPlayerHistory(playerId.value));
+const selectedFormat = ref<TournamentFormatFilter>('all');
+const history = computed(() =>
+  dataStore.getCachedPlayerHistory(playerId.value, undefined, selectedFormat.value)
+);
 const fetching = ref(false);
 const loading = computed(() => fetching.value && !history.value);
 const errorMsg = ref('');
 
 const avatarUrl = computed(() => api.getMediaUrl(history.value?.player?.avatar_url || null));
+
+function emptyBreakdown(): FormatBreakdownStats {
+  return {
+    points: 0,
+    base_points: 0,
+    bonus_points: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+    byes: 0,
+    win_rate: 0,
+    tournaments_count: 0,
+  };
+}
+
+const formatSummaryCards = computed(() => {
+  const h = history.value;
+  if (!h) return [];
+  const totalFallback: FormatBreakdownStats = {
+    points: h.summary.total_points,
+    base_points: h.summary.total_points,
+    bonus_points: 0,
+    wins: h.summary.wins,
+    draws: h.summary.draws,
+    losses: h.summary.losses,
+    byes: h.summary.byes,
+    win_rate: h.summary.win_rate,
+    tournaments_count: h.summary.tournaments_played,
+  };
+  const sbf = h.summaryByFormat;
+  const cards = [
+    {
+      key: 'total',
+      title: `Tổng (${formatsStore.activeFormats.length} Format)`,
+      stats: sbf?.total || totalFallback,
+      cardClass: 'border-gold/30',
+      titleClass: 'text-gold',
+      pointsClass: 'text-gold',
+    },
+  ];
+  for (const fmt of formatsStore.activeFormats) {
+    const palette = formatsStore.getFormatPalette(fmt.slug);
+    cards.push({
+      key: fmt.slug,
+      title: fmt.name,
+      stats: sbf?.[fmt.slug] || emptyBreakdown(),
+      cardClass: palette.cardBorderClass,
+      titleClass: palette.titleClass,
+      pointsClass: 'text-ink',
+    });
+  }
+  return cards;
+});
+
+function historyTabClass(value: TournamentFormatFilter) {
+  if (selectedFormat.value !== value) {
+    return 'border-transparent text-muted opacity-70 hover:border-line hover:bg-elevated/50 hover:text-ink hover:opacity-100';
+  }
+  if (value === 'all') {
+    return 'border-accent/60 bg-accent/15 text-accent shadow-sm ring-1 ring-accent/25 opacity-100';
+  }
+  return formatsStore.getFormatPalette(value).activeTabClass;
+}
+
+function selectFormat(format: TournamentFormatFilter) {
+  if (selectedFormat.value === format) return;
+  selectedFormat.value = format;
+  dataStore.activeRouteContext = { kind: 'player', id: playerId.value, format };
+  loadPlayer(false);
+}
 
 function resultClass(result: MatchResult) {
   if (result === 'win') return 'text-win';
@@ -219,12 +348,13 @@ function resultText(result: MatchResult) {
 
 async function loadPlayer(force = false) {
   errorMsg.value = '';
-  const hasCache = Boolean(dataStore.getCachedPlayerHistory(playerId.value));
+  const fmt = selectedFormat.value;
+  const hasCache = Boolean(dataStore.getCachedPlayerHistory(playerId.value, undefined, fmt));
   if (!hasCache || force) {
     fetching.value = true;
   }
   try {
-    await dataStore.ensurePlayerHistory(playerId.value, { force });
+    await dataStore.ensurePlayerHistory(playerId.value, { force, format: fmt });
   } catch (err) {
     if (!hasCache) {
       errorMsg.value = extractApiError(err);
@@ -235,12 +365,16 @@ async function loadPlayer(force = false) {
 }
 
 watch(playerId, (id) => {
-  dataStore.activeRouteContext = { kind: 'player', id };
+  dataStore.activeRouteContext = { kind: 'player', id, format: selectedFormat.value };
   loadPlayer(false);
 });
 
 onMounted(async () => {
-  dataStore.activeRouteContext = { kind: 'player', id: playerId.value };
+  dataStore.activeRouteContext = {
+    kind: 'player',
+    id: playerId.value,
+    format: selectedFormat.value,
+  };
   await loadPlayer(false);
   dataStore.checkForUpdates();
 });

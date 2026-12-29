@@ -197,8 +197,8 @@ const navItems = computed<SidebarItem[]>(() => {
       index: '02',
       label: 'Bảng xếp hạng mùa',
       shortLabel: 'Xếp hạng',
-      to: '/',
-      matchPath: '/',
+      to: '/leaderboard',
+      matchPath: '/leaderboard',
     },
   ];
 
@@ -224,8 +224,8 @@ function isItemActive(item: SidebarItem): boolean {
   if (item.matchPath === '/calendar') {
     return route.path === '/calendar';
   }
-  if (item.matchPath === '/') {
-    return route.path === '/';
+  if (item.matchPath === '/leaderboard') {
+    return route.path === '/leaderboard';
   }
   if (!route.path.startsWith('/tournaments')) return false;
 

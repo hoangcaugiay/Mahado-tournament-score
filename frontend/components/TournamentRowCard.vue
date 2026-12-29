@@ -1,17 +1,18 @@
 <template>
   <NuxtLink
     :to="to"
-    class="mahado-card group flex flex-col justify-between gap-4 rounded-xl border-line-strong/80 p-5 shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-accent/60 hover:bg-elevated/35 hover:shadow-md"
+    class="mahado-card group flex flex-col justify-between gap-4 rounded-xl border-line-strong/80 p-5 shadow-sm transition-colors duration-100 hover:border-accent/60 hover:bg-elevated/35"
   >
     <!-- Top: Meta row + Title -->
     <div class="space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs font-medium tabular-nums text-muted">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-medium tabular-nums text-muted">
           <span
             class="rounded border border-accent/35 bg-accent/10 px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-accent"
           >
             {{ tierShortLabel(tournament.tier) }}
           </span>
+          <FormatBadge :format="tournament.format" size="xs" />
           <span class="inline-flex items-center gap-1.5">
             <Calendar class="h-3.5 w-3.5 text-muted" />
             {{ tournament.start_date ? formatDate(tournament.start_date) : 'Chưa xác định' }}
@@ -53,7 +54,7 @@
           <span class="truncate">Vòng đấu</span>
         </div>
         <div class="mt-1 text-sm font-bold tabular-nums text-ink">
-          {{ tournament.total_rounds || 0 }} rounds
+          {{ tournament.total_rounds > 0 ? `${tournament.total_rounds} rounds` : 'Tùy số người' }}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { backfillTournamentTiers, seedDatabase } from './seed';
+import { backfillTournamentTiers, ensureDefaultFormats, seedDatabase } from './seed';
 import { runInChunks } from './utils/scoring';
 
 export const PUBLIC_ALLOWED_ACTIONS = [
@@ -9,6 +9,8 @@ export const PUBLIC_ALLOWED_ACTIONS = [
   'api::player.player.history',
   'api::tournament.tournament.find',
   'api::tournament.tournament.findOne',
+  'api::tournament-format.tournament-format.find',
+  'api::tournament-format.tournament-format.findOne',
   'api::round-score.round-score.find',
   'api::round-score.round-score.findOne',
   'api::leaderboard.leaderboard.index',
@@ -27,6 +29,11 @@ const PUBLIC_FORBIDDEN_PREFIXES = [
   'api::tournament.tournament.delete',
   'api::tournament.tournament.importChallonge',
   'api::tournament.tournament.previewChallonge',
+  'api::tournament.tournament.importSchedule',
+  'api::leaderboard.leaderboard.importLeaderboard',
+  'api::tournament-format.tournament-format.create',
+  'api::tournament-format.tournament-format.update',
+  'api::tournament-format.tournament-format.delete',
   'api::round-score.round-score.create',
   'api::round-score.round-score.update',
   'api::round-score.round-score.delete',
@@ -46,6 +53,11 @@ export const ADMIN_ALLOWED_ACTIONS = [
   'api::tournament.tournament.delete',
   'api::tournament.tournament.importChallonge',
   'api::tournament.tournament.previewChallonge',
+  'api::tournament.tournament.importSchedule',
+  'api::leaderboard.leaderboard.importLeaderboard',
+  'api::tournament-format.tournament-format.create',
+  'api::tournament-format.tournament-format.update',
+  'api::tournament-format.tournament-format.delete',
   'api::round-score.round-score.create',
   'api::round-score.round-score.update',
   'api::round-score.round-score.delete',
@@ -239,9 +251,7 @@ export default {
       strapi.log.error('[bootstrap] Lỗi cấu hình phân quyền:', err);
     }
 
-    const shouldAutoSeed =
-      process.env.AUTO_SEED === 'true' ||
-      (process.env.AUTO_SEED !== 'false' && process.env.NODE_ENV !== 'production');
+    const shouldAutoSeed = process.env.AUTO_SEED === 'true';
 
     if (shouldAutoSeed) {
       try {
@@ -249,6 +259,12 @@ export default {
       } catch (err) {
         strapi.log.error('[bootstrap] Lỗi auto-seed dữ liệu mẫu:', err);
       }
+    }
+
+    try {
+      await ensureDefaultFormats(strapi);
+    } catch (err) {
+      strapi.log.error('[bootstrap] Lỗi khởi tạo format mặc định:', err);
     }
 
     try {

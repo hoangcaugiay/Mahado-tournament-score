@@ -94,6 +94,27 @@
             />
           </div>
 
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="season-start-date" class="mahado-label">Ngày bắt đầu (tùy chọn)</label>
+              <input
+                id="season-start-date"
+                v-model="seasonForm.startDateKey"
+                type="date"
+                class="mahado-input tabular-nums"
+              />
+            </div>
+            <div>
+              <label for="season-end-date" class="mahado-label">Ngày kết thúc (tùy chọn)</label>
+              <input
+                id="season-end-date"
+                v-model="seasonForm.endDateKey"
+                type="date"
+                class="mahado-input tabular-nums"
+              />
+            </div>
+          </div>
+
           <p
             v-if="!seasonForm.documentId"
             class="rounded-md border border-line bg-base px-3 py-2 text-xs text-muted"
@@ -171,12 +192,13 @@
                 <StatusBadge :status="s.status" />
               </div>
               <div class="text-xs tabular-nums text-muted">
-                <template v-if="s.start_date">
-                  Bắt đầu: {{ formatDateTime(s.start_date) }}
-                  <template v-if="s.end_date"> · Kết thúc: {{ formatDateTime(s.end_date) }}</template>
+                <template v-if="s.start_date || s.end_date">
+                  <template v-if="s.start_date">Bắt đầu: {{ formatDateTime(s.start_date) }}</template>
+                  <template v-if="s.start_date && s.end_date"> · </template>
+                  <template v-if="s.end_date">Kết thúc: {{ formatDateTime(s.end_date) }}</template>
                 </template>
                 <template v-else>
-                  Chưa bắt đầu (bấm Start Season để ghi nhận thời gian bắt đầu)
+                  Chưa đặt ngày bắt đầu (bấm Start Season để ghi nhận thời gian bắt đầu)
                 </template>
               </div>
               <p v-if="s.description" class="line-clamp-2 text-xs text-muted">{{ s.description }}</p>
@@ -320,6 +342,45 @@
           </div>
 
           <div>
+            <div class="mb-1.5 flex items-center justify-between gap-2">
+              <label class="mahado-label mb-0">Format giải đấu *</label>
+              <button
+                type="button"
+                class="text-xs font-semibold text-accent hover:underline"
+                @click="formatManagerOpen = true"
+              >
+                + Thêm / Quản lý format
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Format giải đấu">
+              <button
+                v-for="fmt in formatsStore.activeFormats"
+                :key="fmt.slug"
+                type="button"
+                role="radio"
+                :aria-checked="tournamentForm.format === fmt.slug"
+                :aria-label="fmt.name"
+                :title="fmt.name"
+                class="flex h-11 items-center justify-center rounded-lg border px-3 transition-all"
+                :class="
+                  tournamentForm.format === fmt.slug
+                    ? formatsStore.getFormatPalette(fmt.slug).activeTabClass
+                    : 'border-line bg-base opacity-70 hover:border-line-strong hover:opacity-100'
+                "
+                @click="tournamentForm.format = fmt.slug"
+              >
+                <FormatIcon :format="fmt.slug" size="lg" />
+              </button>
+            </div>
+          </div>
+
+          <FormatManagerModal
+            :open="formatManagerOpen"
+            @close="formatManagerOpen = false"
+            @saved="handleFormatSaved"
+          />
+
+          <div>
             <label class="mahado-label">Challonge Slug</label>
             <input
               v-model="tournamentForm.challonge_slug"
@@ -408,6 +469,7 @@
                 <span class="rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-accent">
                   {{ tierShortLabel(t.tier) }}
                 </span>
+                <FormatBadge :format="t.format" size="xs" />
                 <StatusBadge :status="t.status" />
               </div>
               <div class="text-xs tabular-nums text-muted">
@@ -752,11 +814,11 @@
       <Transition name="modal-fade">
         <div
           v-if="confirmEndSeasonTarget"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           @click.self="closeEndSeasonConfirm"
         >
           <div
-            class="modal-panel w-full max-w-md overflow-hidden rounded-xl border border-line-strong bg-surface shadow-2xl"
+            class="modal-panel w-full max-w-md overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="end-season-modal-title"
@@ -876,18 +938,23 @@ import type {
   SeasonStatus,
   ScoringRule,
   Tournament,
+  TournamentFormat,
+  TournamentFormatItem,
   TournamentStatus,
   TournamentTier,
 } from '~/types';
+import { useFormatsStore } from '~/stores/formats';
 import {
   DEFAULT_SCORING_RULE,
   extractChallongeSlug,
   formatDateTime,
   getInitials,
   normalizeTier,
+  normalizeTournamentFormat,
   tierShortLabel,
   TOURNAMENT_TIERS,
 } from '~/utils/format';
+import { fromVnDateAndTime, toVnDateKey } from '~/utils/calendar';
 
 definePageMeta({
   middleware: ['auth'],
@@ -895,8 +962,16 @@ definePageMeta({
 
 const auth = useAuthStore();
 const seasonsStore = useSeasonsStore();
+const formatsStore = useFormatsStore();
 const dataStore = useTournamentDataStore();
 const api = useApi();
+
+const formatManagerOpen = ref(false);
+function handleFormatSaved(item: TournamentFormatItem) {
+  if (item?.slug) {
+    tournamentForm.format = item.slug;
+  }
+}
 
 const TAB_ICONS: Record<AdminTabKey, Component> = {
   seasons: CalendarRange,
@@ -964,18 +1039,24 @@ const activeSeason = computed(() => seasons.value.find((s) => s.status === 'acti
 const seasonForm = reactive({
   documentId: '',
   name: '',
+  startDateKey: '',
+  endDateKey: '',
   description: '',
 });
 
 function resetSeasonForm() {
   seasonForm.documentId = '';
   seasonForm.name = '';
+  seasonForm.startDateKey = '';
+  seasonForm.endDateKey = '';
   seasonForm.description = '';
 }
 
 function editSeason(s: Season) {
   seasonForm.documentId = s.documentId;
   seasonForm.name = s.name;
+  seasonForm.startDateKey = toVnDateKey(s.start_date);
+  seasonForm.endDateKey = toVnDateKey(s.end_date);
   seasonForm.description = s.description || '';
 }
 
@@ -1008,9 +1089,23 @@ async function submitSeason() {
       return;
     }
 
+    if (seasonForm.startDateKey && seasonForm.endDateKey && seasonForm.startDateKey > seasonForm.endDateKey) {
+      showToast('error', 'Ngày kết thúc mùa giải phải lớn hơn hoặc bằng ngày bắt đầu.');
+      return;
+    }
+
+    const startDateIso = seasonForm.startDateKey
+      ? fromVnDateAndTime(seasonForm.startDateKey, '00:00')
+      : null;
+    const endDateIso = seasonForm.endDateKey
+      ? fromVnDateAndTime(seasonForm.endDateKey, '23:59')
+      : null;
+
     if (seasonForm.documentId) {
       await api.updateSeason(seasonForm.documentId, {
         name: trimmedName,
+        start_date: startDateIso,
+        end_date: endDateIso,
         description: seasonForm.description.trim() || null,
       });
       showToast('success', 'Đã cập nhật mùa giải.');
@@ -1021,6 +1116,8 @@ async function submitSeason() {
           trimmedName,
           seasons.value.map((s) => s.slug)
         ),
+        start_date: startDateIso,
+        end_date: endDateIso,
         status: 'upcoming',
         description: seasonForm.description.trim() || null,
       });
@@ -1077,7 +1174,7 @@ async function confirmEndSeason() {
   try {
     await api.updateSeason(target.documentId, {
       status: 'ended',
-      end_date: new Date().toISOString(),
+      end_date: target.end_date || new Date().toISOString(),
     });
     confirmEndSeasonTarget.value = null;
     dataStore.invalidateAll();
@@ -1125,6 +1222,7 @@ const tournamentForm = reactive({
   name: '',
   season: '',
   tier: 'weekly' as TournamentTier,
+  format: 'edison' as TournamentFormat,
   challonge_url: '',
   challonge_slug: '',
   scoring_rule: { ...DEFAULT_SCORING_RULE } as ScoringRule,
@@ -1206,6 +1304,7 @@ function resetTournamentForm() {
   tournamentForm.name = '';
   tournamentForm.season = activeSeason.value?.documentId || '';
   tournamentForm.tier = 'weekly';
+  tournamentForm.format = 'edison';
   tournamentForm.challonge_url = '';
   tournamentForm.challonge_slug = '';
   tournamentForm.scoring_rule = { ...DEFAULT_SCORING_RULE };
@@ -1220,6 +1319,7 @@ function editTournament(t: Tournament) {
   tournamentForm.name = t.name;
   tournamentForm.season = t.season?.documentId || '';
   tournamentForm.tier = normalizeTier(t.tier);
+  tournamentForm.format = normalizeTournamentFormat(t.format);
   tournamentForm.challonge_url = t.challonge_url || '';
   tournamentForm.challonge_slug = t.challonge_slug || '';
   tournamentForm.scoring_rule = {
@@ -1250,6 +1350,7 @@ async function submitTournament() {
       ...(trimmedName ? { name: trimmedName } : {}),
       season: tournamentForm.season || null,
       tier: tournamentForm.tier,
+      format: tournamentForm.format,
       challonge_url: challongeUrl,
       challonge_slug: challongeSlug,
       scoring_rule: { ...tournamentForm.scoring_rule },

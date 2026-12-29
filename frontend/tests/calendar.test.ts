@@ -13,7 +13,10 @@ import {
   buildCalendarGridDays,
   matchesCalendarTierFilter,
   computeMonthCalendarStats,
+  isTodayInSeasonRange,
+  resolveSeasonCalendarView,
   type CalendarTierFilter,
+  type CalendarInitialView,
 } from '../utils/calendar.ts';
 import type { Player, RoundScore, Tournament, TournamentStatus, TournamentTier } from '../types/index.ts';
 
@@ -444,5 +447,336 @@ describe('SPEC §3: computeMonthCalendarStats', () => {
       Number.NaN
     );
     assert.equal(withInvalidFallback.seasonPlayersCount, 1);
+  });
+});
+
+describe('Season auto-jump calendar view (UTC+7)', () => {
+  describe('isTodayInSeasonRange', () => {
+    const cases: Array<{
+      label: string;
+      season: { start_date?: string | null; end_date?: string | null } | null | undefined;
+      todayKey: string;
+      expected: boolean;
+    }> = [
+      {
+        label: 'null / undefined season returns false',
+        season: null,
+        todayKey: '2026-12-29',
+        expected: false,
+      },
+      {
+        label: 'undefined season returns false',
+        season: undefined,
+        todayKey: '2026-12-29',
+        expected: false,
+      },
+      {
+        label: 'missing or invalid start_date returns false',
+        season: { start_date: null, end_date: '2026-12-31T16:59:00.000Z' },
+        todayKey: '2026-12-29',
+        expected: false,
+      },
+      {
+        label: 'unparseable start_date returns false',
+        season: { start_date: 'not-a-date', end_date: null },
+        todayKey: '2026-12-29',
+        expected: false,
+      },
+      {
+        label: 'invalid todayKey returns false',
+        season: { start_date: '2026-12-01T00:00:00+07:00', end_date: '2026-12-31T23:59:00+07:00' },
+        todayKey: '2026-02-30',
+        expected: false,
+      },
+      {
+        label: 'inside [start_date, end_date] returns true',
+        season: { start_date: '2026-12-01T00:00:00+07:00', end_date: '2026-12-31T23:59:00+07:00' },
+        todayKey: '2026-12-15',
+        expected: true,
+      },
+      {
+        label: 'exact start_date boundary (UTC+7) returns true',
+        season: { start_date: '2026-11-30T17:00:00.000Z', end_date: '2026-12-31T16:59:00.000Z' },
+        todayKey: '2026-12-01',
+        expected: true,
+      },
+      {
+        label: 'exact end_date boundary (UTC+7) returns true',
+        season: { start_date: '2026-11-30T17:00:00.000Z', end_date: '2026-12-31T16:59:00.000Z' },
+        todayKey: '2026-12-31',
+        expected: true,
+      },
+      {
+        label: 'one day before start_date returns false',
+        season: { start_date: '2026-11-30T17:00:00.000Z', end_date: '2026-12-31T16:59:00.000Z' },
+        todayKey: '2026-11-30',
+        expected: false,
+      },
+      {
+        label: 'one day after end_date returns false',
+        season: { start_date: '2026-11-30T17:00:00.000Z', end_date: '2026-12-31T16:59:00.000Z' },
+        todayKey: '2027-01-01',
+        expected: false,
+      },
+      {
+        label: 'open-ended season (null end_date): today >= start_date returns true',
+        season: { start_date: '2026-12-01T00:00:00+07:00', end_date: null },
+        todayKey: '2026-12-29',
+        expected: true,
+      },
+      {
+        label: 'open-ended season (invalid end_date): today >= start_date returns true',
+        season: { start_date: '2026-12-01T00:00:00+07:00', end_date: 'invalid-end' },
+        todayKey: '2026-12-01',
+        expected: true,
+      },
+      {
+        label: 'open-ended season (invalid end_date): today < start_date returns false',
+        season: { start_date: '2027-01-10T00:00:00+07:00', end_date: 'invalid-end' },
+        todayKey: '2026-12-29',
+        expected: false,
+      },
+      {
+        label: 'inverted dates (end_date < start_date) returns false',
+        season: { start_date: '2026-12-20T00:00:00+07:00', end_date: '2026-12-10T23:59:00+07:00' },
+        todayKey: '2026-12-15',
+        expected: false,
+      },
+    ];
+
+    for (const tc of cases) {
+      it(tc.label, () => {
+        assert.equal(isTodayInSeasonRange(tc.season, tc.todayKey), tc.expected);
+      });
+    }
+  });
+
+  describe('resolveSeasonCalendarView', () => {
+    const nowDec15 = new Date('2026-12-15T12:00:00.000Z'); // 2026-12-15 19:00 VN
+
+    it('jumps to start_date in UTC+7 for upcoming season (with and without end_date)', () => {
+      const upcomingWithEnd: CalendarInitialView = resolveSeasonCalendarView(
+        {
+          start_date: '2027-02-01T00:00:00+07:00',
+          end_date: '2027-04-30T23:59:00+07:00',
+        },
+        nowDec15
+      );
+      assert.deepEqual(upcomingWithEnd, {
+        year: 2027,
+        month: 2,
+        selectedDateKey: '2027-02-01',
+        todayKey: '2026-12-15',
+        jumpedToSeasonStart: true,
+      });
+
+      const upcomingOpenEnded = resolveSeasonCalendarView(
+        {
+          start_date: '2027-01-31T17:00:00.000Z', // 2027-02-01 00:00 VN
+          end_date: null,
+        },
+        nowDec15
+      );
+      assert.deepEqual(upcomingOpenEnded, {
+        year: 2027,
+        month: 2,
+        selectedDateKey: '2027-02-01',
+        todayKey: '2026-12-15',
+        jumpedToSeasonStart: true,
+      });
+    });
+
+    it('jumps to start_date in UTC+7 for ended season (end_date in past)', () => {
+      const ended = resolveSeasonCalendarView(
+        {
+          start_date: '2026-08-31T17:00:00.000Z', // 2026-09-01 00:00 VN
+          end_date: '2026-11-30T16:59:00.000Z', // 2026-11-30 23:59 VN
+        },
+        nowDec15
+      );
+      assert.deepEqual(ended, {
+        year: 2026,
+        month: 9,
+        selectedDateKey: '2026-09-01',
+        todayKey: '2026-12-15',
+        jumpedToSeasonStart: true,
+      });
+    });
+
+    it('uses VN today when today is within active season [start_date, end_date] including exact boundaries', () => {
+      const season = {
+        start_date: '2026-11-30T17:00:00.000Z', // 2026-12-01 VN
+        end_date: '2026-12-31T16:59:00.000Z', // 2026-12-31 VN
+      };
+
+      // Mid-season
+      assert.deepEqual(resolveSeasonCalendarView(season, nowDec15), {
+        year: 2026,
+        month: 12,
+        selectedDateKey: '2026-12-15',
+        todayKey: '2026-12-15',
+        jumpedToSeasonStart: false,
+      });
+
+      // Exact start_date day
+      assert.deepEqual(
+        resolveSeasonCalendarView(season, new Date('2026-12-01T01:00:00.000Z')),
+        {
+          year: 2026,
+          month: 12,
+          selectedDateKey: '2026-12-01',
+          todayKey: '2026-12-01',
+          jumpedToSeasonStart: false,
+        }
+      );
+
+      // Exact end_date day
+      assert.deepEqual(
+        resolveSeasonCalendarView(season, new Date('2026-12-31T16:00:00.000Z')),
+        {
+          year: 2026,
+          month: 12,
+          selectedDateKey: '2026-12-31',
+          todayKey: '2026-12-31',
+          jumpedToSeasonStart: false,
+        }
+      );
+
+      // Active open-ended season (missing end_date)
+      assert.deepEqual(
+        resolveSeasonCalendarView(
+          { start_date: '2026-11-01T00:00:00+07:00', end_date: undefined },
+          nowDec15
+        ),
+        {
+          year: 2026,
+          month: 12,
+          selectedDateKey: '2026-12-15',
+          todayKey: '2026-12-15',
+          jumpedToSeasonStart: false,
+        }
+      );
+    });
+
+    it('falls back to VN today for null/undefined season or missing/invalid start_date', () => {
+      const expectedToday: CalendarInitialView = {
+        year: 2026,
+        month: 12,
+        selectedDateKey: '2026-12-15',
+        todayKey: '2026-12-15',
+        jumpedToSeasonStart: false,
+      };
+
+      assert.deepEqual(resolveSeasonCalendarView(null, nowDec15), expectedToday);
+      assert.deepEqual(resolveSeasonCalendarView(undefined, nowDec15), expectedToday);
+      assert.deepEqual(
+        resolveSeasonCalendarView({ start_date: null, end_date: '2026-12-31T16:59:00.000Z' }, nowDec15),
+        expectedToday
+      );
+      assert.deepEqual(
+        resolveSeasonCalendarView({ start_date: '', end_date: null }, nowDec15),
+        expectedToday
+      );
+      assert.deepEqual(
+        resolveSeasonCalendarView({ start_date: 'invalid-iso', end_date: null }, nowDec15),
+        expectedToday
+      );
+    });
+
+    it('treats invalid end_date with valid start_date as open-ended', () => {
+      // today >= start_date -> in range -> VN today
+      assert.deepEqual(
+        resolveSeasonCalendarView(
+          { start_date: '2026-12-01T00:00:00+07:00', end_date: 'not-a-date' },
+          nowDec15
+        ),
+        {
+          year: 2026,
+          month: 12,
+          selectedDateKey: '2026-12-15',
+          todayKey: '2026-12-15',
+          jumpedToSeasonStart: false,
+        }
+      );
+
+      // today < start_date -> outside range -> jumps to start_date
+      assert.deepEqual(
+        resolveSeasonCalendarView(
+          { start_date: '2027-03-05T00:00:00+07:00', end_date: 'not-a-date' },
+          nowDec15
+        ),
+        {
+          year: 2027,
+          month: 3,
+          selectedDateKey: '2027-03-05',
+          todayKey: '2026-12-15',
+          jumpedToSeasonStart: true,
+        }
+      );
+    });
+
+    it('safely jumps to start_date when dates are inverted (end_date < start_date)', () => {
+      assert.deepEqual(
+        resolveSeasonCalendarView(
+          {
+            start_date: '2026-12-20T00:00:00+07:00',
+            end_date: '2026-12-10T23:59:00+07:00',
+          },
+          nowDec15
+        ),
+        {
+          year: 2026,
+          month: 12,
+          selectedDateKey: '2026-12-20',
+          todayKey: '2026-12-15',
+          jumpedToSeasonStart: true,
+        }
+      );
+    });
+
+    it('respects UTC+7 midnight rollover boundary (16:59:59Z vs 17:00:00Z)', () => {
+      const beforeVnMidnight = new Date('2026-12-31T16:59:59.000Z'); // 2026-12-31 23:59:59 VN
+      const atVnMidnight = new Date('2026-12-31T17:00:00.000Z'); // 2027-01-01 00:00:00 VN
+
+      // Season starting 2027-01-01 VN
+      const nextYearSeason = {
+        start_date: '2026-12-31T17:00:00.000Z', // 2027-01-01 00:00 VN
+        end_date: '2027-03-31T16:59:00.000Z',
+      };
+      assert.deepEqual(resolveSeasonCalendarView(nextYearSeason, beforeVnMidnight), {
+        year: 2027,
+        month: 1,
+        selectedDateKey: '2027-01-01',
+        todayKey: '2026-12-31',
+        jumpedToSeasonStart: true,
+      });
+      assert.deepEqual(resolveSeasonCalendarView(nextYearSeason, atVnMidnight), {
+        year: 2027,
+        month: 1,
+        selectedDateKey: '2027-01-01',
+        todayKey: '2027-01-01',
+        jumpedToSeasonStart: false,
+      });
+
+      // Season ending 2026-12-31 VN
+      const endingYearSeason = {
+        start_date: '2026-09-30T17:00:00.000Z', // 2026-10-01 00:00 VN
+        end_date: '2026-12-31T16:59:00.000Z', // 2026-12-31 23:59 VN
+      };
+      assert.deepEqual(resolveSeasonCalendarView(endingYearSeason, beforeVnMidnight), {
+        year: 2026,
+        month: 12,
+        selectedDateKey: '2026-12-31',
+        todayKey: '2026-12-31',
+        jumpedToSeasonStart: false,
+      });
+      assert.deepEqual(resolveSeasonCalendarView(endingYearSeason, atVnMidnight), {
+        year: 2026,
+        month: 10,
+        selectedDateKey: '2026-10-01',
+        todayKey: '2027-01-01',
+        jumpedToSeasonStart: true,
+      });
+    });
   });
 });

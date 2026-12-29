@@ -1,4 +1,4 @@
-import type { Tournament, TournamentTier } from '../types';
+import type { Season, Tournament, TournamentTier } from '../types';
 
 export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -20,6 +20,14 @@ export interface CalendarDayCell {
 }
 
 export type CalendarTierFilter = 'all' | 'weekly' | 'monthly' | 'special';
+
+export interface CalendarInitialView {
+  year: number;
+  month: number;
+  selectedDateKey: string;
+  todayKey: string;
+  jumpedToSeasonStart: boolean;
+}
 
 export interface MonthCalendarStats {
   monthTotal: number;
@@ -155,6 +163,49 @@ export function getVnCurrentYearMonth(now?: Date): { year: number; month: number
   return {
     year: shifted.getUTCFullYear(),
     month: shifted.getUTCMonth() + 1,
+  };
+}
+
+export function isTodayInSeasonRange(
+  season: Pick<Season, 'start_date' | 'end_date'> | null | undefined,
+  todayKey: string
+): boolean {
+  const startParts = parseIsoToVnParts(season?.start_date);
+  if (!startParts || !parseDateKey(todayKey)) return false;
+
+  const normalizedTodayKey = todayKey.trim();
+  const endParts = parseIsoToVnParts(season?.end_date);
+  if (endParts) {
+    return normalizedTodayKey >= startParts.dateKey && normalizedTodayKey <= endParts.dateKey;
+  }
+  return normalizedTodayKey >= startParts.dateKey;
+}
+
+export function resolveSeasonCalendarView(
+  season: Pick<Season, 'start_date' | 'end_date'> | null | undefined,
+  now?: Date
+): CalendarInitialView {
+  const targetNow = now ?? new Date();
+  const todayKey = getVnTodayDateKey(targetNow);
+  const currentYm = getVnCurrentYearMonth(targetNow);
+  const startParts = parseIsoToVnParts(season?.start_date);
+
+  if (startParts && !isTodayInSeasonRange(season, todayKey)) {
+    return {
+      year: startParts.year,
+      month: startParts.month,
+      selectedDateKey: startParts.dateKey,
+      todayKey,
+      jumpedToSeasonStart: true,
+    };
+  }
+
+  return {
+    year: currentYm.year,
+    month: currentYm.month,
+    selectedDateKey: todayKey,
+    todayKey,
+    jumpedToSeasonStart: false,
   };
 }
 

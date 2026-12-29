@@ -46,12 +46,16 @@
         :year="currentYear"
         :month="currentMonth"
         :tier-filter="tierFilter"
+        :format-filter="formatFilter"
         :is-admin="auth.isAdmin"
         @prev-month="goToPrevMonth"
         @next-month="goToNextMonth"
         @today="goToToday"
         @update:tier-filter="tierFilter = $event"
+        @update:format-filter="formatFilter = $event"
         @create="openCreateModal()"
+        @import="importModalOpen = true"
+        @export="exportModalOpen = true"
       />
 
       <!-- Main 2-Column Layout: 70% Month Grid / 30% Day Detail Panel -->
@@ -94,19 +98,42 @@
       @submit="handleModalSubmit"
     />
 
+    <!-- Admin Import Schedule Modal -->
+    <ScheduleImportModal
+      v-if="auth.isAdmin"
+      :open="importModalOpen"
+      :seasons="seasonsStore.seasons"
+      :default-season-id="seasonsStore.selectedSeasonId"
+      @close="importModalOpen = false"
+      @imported="handleScheduleImported"
+    />
+
+    <!-- Public / Admin Multi-month Export Schedule Modal -->
+    <ScheduleExportModal
+      :open="exportModalOpen"
+      :seasons="seasonsStore.seasons"
+      :default-season-id="seasonsStore.selectedSeasonId"
+      :tier-filter="tierFilter"
+      :format-filter="formatFilter"
+      :current-year="currentYear"
+      :current-month="currentMonth"
+      @close="exportModalOpen = false"
+      @exported="(msg) => showToast('success', msg)"
+    />
+
     <!-- Admin Delete Confirmation Modal -->
     <Teleport to="body">
       <Transition name="modal-fade">
         <div
           v-if="auth.isAdmin && deleteTarget"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-tournament-modal-title"
           @click.self="closeDeleteModal"
         >
           <div
-            class="modal-panel w-full max-w-md space-y-4 rounded-2xl border border-line-strong bg-surface p-5 shadow-2xl"
+            class="modal-panel w-full max-w-md space-y-4 rounded-2xl border border-line-strong bg-surface p-5 shadow-xl"
           >
             <div class="flex items-start gap-3">
               <div
@@ -198,6 +225,8 @@ import CalendarDayPanel from '~/components/calendar/CalendarDayPanel.vue';
 import CalendarGrid from '~/components/calendar/CalendarGrid.vue';
 import CalendarStats from '~/components/calendar/CalendarStats.vue';
 import CalendarToolbar from '~/components/calendar/CalendarToolbar.vue';
+import ScheduleExportModal from '~/components/calendar/ScheduleExportModal.vue';
+import ScheduleImportModal from '~/components/calendar/ScheduleImportModal.vue';
 import TournamentScheduleModal, {
   type TournamentScheduleSubmitPayload,
 } from '~/components/calendar/TournamentScheduleModal.vue';
@@ -205,11 +234,12 @@ import { extractApiError, useApi } from '~/composables/useApi';
 import { useAuthStore } from '~/stores/auth';
 import { useSeasonsStore } from '~/stores/seasons';
 import { useTournamentDataStore } from '~/stores/tournamentData';
-import type { Tournament } from '~/types';
+import type { Season, Tournament } from '~/types';
 import {
   getVnCurrentYearMonth,
   getVnTodayDateKey,
   matchesCalendarTierFilter,
+  resolveSeasonCalendarView,
   toVnDateKey,
   type CalendarTierFilter,
 } from '~/utils/calendar';
@@ -229,6 +259,7 @@ const currentYear = ref(initialYm.year);
 const currentMonth = ref(initialYm.month);
 const selectedDateKey = ref(todayKey.value);
 const tierFilter = ref<CalendarTierFilter>('all');
+const formatFilter = ref<string>('all');
 
 const fetching = ref(false);
 const errorMsg = ref('');
@@ -241,6 +272,8 @@ const modalError = ref('');
 
 const deleteTarget = ref<Tournament | null>(null);
 const deleting = ref(false);
+const importModalOpen = ref(false);
+const exportModalOpen = ref(false);
 
 const toast = reactive<{
   type: 'success' | 'error';
@@ -252,6 +285,25 @@ const toast = reactive<{
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 const activeSeasonId = computed(() => seasonsStore.selectedSeasonId || undefined);
+
+const selectedSeasonObj = computed<Season | null>(() => {
+  if (!seasonsStore.selectedSeasonId) return null;
+  return (
+    seasonsStore.seasons.find((s) => s.documentId === seasonsStore.selectedSeasonId) ||
+    null
+  );
+});
+
+const hasUserNavigated = ref(false);
+let lastAppliedSeasonKey: string | null = null;
+
+function applySeasonCalendarView() {
+  const view = resolveSeasonCalendarView(selectedSeasonObj.value);
+  todayKey.value = view.todayKey;
+  currentYear.value = view.year;
+  currentMonth.value = view.month;
+  selectedDateKey.value = view.selectedDateKey;
+}
 
 const paddedMonth = computed(() => String(currentMonth.value).padStart(2, '0'));
 
@@ -279,8 +331,10 @@ const seasonPlayersCountFallback = computed(() => {
 });
 
 const filteredTournaments = computed(() =>
-  allSeasonTournaments.value.filter((t) =>
-    matchesCalendarTierFilter(t.tier, tierFilter.value)
+  allSeasonTournaments.value.filter(
+    (t) =>
+      matchesCalendarTierFilter(t.tier, tierFilter.value) &&
+      matchesFormatFilter(t.format, formatFilter.value)
   )
 );
 
@@ -339,6 +393,7 @@ function syncSelectedDateForMonth(year: number, month: number) {
 }
 
 function goToPrevMonth() {
+  hasUserNavigated.value = true;
   let nextYear = currentYear.value;
   let nextMonth = currentMonth.value - 1;
   if (nextMonth < 1) {
@@ -351,6 +406,7 @@ function goToPrevMonth() {
 }
 
 function goToNextMonth() {
+  hasUserNavigated.value = true;
   let nextYear = currentYear.value;
   let nextMonth = currentMonth.value + 1;
   if (nextMonth > 12) {
@@ -363,6 +419,7 @@ function goToNextMonth() {
 }
 
 function goToToday() {
+  hasUserNavigated.value = true;
   todayKey.value = getVnTodayDateKey();
   const ym = getVnCurrentYearMonth();
   currentYear.value = ym.year;
@@ -371,6 +428,7 @@ function goToToday() {
 }
 
 function handleSelectDate(dateKey: string) {
+  hasUserNavigated.value = true;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
   if (match) {
     const y = Number(match[1]);
@@ -399,6 +457,13 @@ function showToast(type: 'success' | 'error', message: string) {
     toast.message = '';
     toastTimer = null;
   }, 4000);
+}
+
+async function handleScheduleImported(res: { message: string }) {
+  importModalOpen.value = false;
+  dataStore.invalidateAll();
+  await dataStore.ensureTournaments(activeSeasonId.value, { force: true });
+  showToast('success', res.message);
 }
 
 function openCreateModal(dateKey?: string) {
@@ -503,6 +568,26 @@ async function loadTournaments(force = false) {
     fetching.value = false;
   }
 }
+
+watch(
+  () => [seasonsStore.loaded, seasonsStore.selectedSeasonId] as const,
+  ([loaded, seasonId]) => {
+    if (!loaded) return;
+    if (lastAppliedSeasonKey === null) {
+      lastAppliedSeasonKey = seasonId;
+      if (!hasUserNavigated.value) {
+        applySeasonCalendarView();
+      }
+      return;
+    }
+    if (seasonId !== lastAppliedSeasonKey) {
+      lastAppliedSeasonKey = seasonId;
+      hasUserNavigated.value = false;
+      applySeasonCalendarView();
+    }
+  },
+  { immediate: true }
+);
 
 watch(
   () => seasonsStore.selectedSeasonId,

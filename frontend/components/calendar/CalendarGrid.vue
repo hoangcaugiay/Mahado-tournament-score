@@ -20,14 +20,14 @@
         tabindex="0"
         :aria-label="`Ngày ${cell.dateKey}`"
         :aria-pressed="cell.dateKey === selectedDateKey"
-        class="group relative flex min-h-[88px] cursor-pointer flex-col justify-between rounded-lg border p-1.5 text-left transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[108px] sm:p-2"
+        class="group relative flex min-h-[96px] cursor-pointer flex-col justify-between rounded-lg border p-1.5 text-left transition-colors duration-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[114px] sm:p-2"
         :class="cellClasses(cell)"
         @click="emit('select-date', cell.dateKey)"
         @keydown.enter.prevent="emit('select-date', cell.dateKey)"
         @keydown.space.prevent="emit('select-date', cell.dateKey)"
       >
-        <!-- Top row: Day number + Today / Completed indicator -->
-        <div class="flex items-start justify-between gap-1">
+        <!-- Top row: Day number + Today / Completed / Admin Quick-Add -->
+        <div class="flex items-center justify-between gap-1">
           <span
             class="text-xs font-semibold leading-none tabular-nums sm:text-sm"
             :class="
@@ -53,23 +53,48 @@
             >
               Hôm nay
             </span>
+            <button
+              v-if="isAdmin"
+              type="button"
+              class="inline-flex h-5 w-5 items-center justify-center rounded border border-accent/40 bg-surface/90 text-accent shadow-sm transition-opacity duration-150 hover:bg-accent hover:text-white focus:opacity-100 dark:hover:text-zinc-950"
+              :class="
+                cell.dateKey === selectedDateKey
+                  ? 'opacity-100'
+                  : 'opacity-0 group-hover:opacity-100'
+              "
+              :aria-label="`Thêm giải vào ngày ${cell.dateKey}`"
+              title="Lên lịch giải mới vào ngày này"
+              @click.stop="emit('add-on-date', cell.dateKey)"
+            >
+              <Plus class="h-3 w-3" />
+            </button>
           </div>
         </div>
 
-        <!-- Middle: Tournament pills (max 2) + overflow counter -->
-        <div class="my-1 space-y-1">
+        <!-- Middle: Tournament event cards (max 2) + overflow counter -->
+        <div class="mt-1.5 flex-1 space-y-1.5">
           <template v-if="loading && !hasAnyTournaments">
-            <div class="h-4 w-full animate-pulse rounded bg-elevated/70"></div>
+            <div class="h-9 w-full animate-pulse rounded-md bg-elevated/70"></div>
           </template>
           <template v-else>
             <div
               v-for="item in visibleItems(cell.dateKey)"
               :key="item.documentId || item.id"
-              class="truncate rounded border px-1.5 py-0.5 text-[10px] font-medium leading-tight tabular-nums sm:text-[11px]"
+              class="rounded-md border border-line bg-surface/95 border-l-[3px] px-2 py-1.5 shadow-sm transition-colors hover:border-line-strong"
               :class="tierChipClass(item.tier)"
-              :title="formatChipLabel(item)"
+              :title="`${formatChipLabel(item)} · ${formatLabel(item.format)}`"
             >
-              {{ formatChipLabel(item) }}
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1 min-w-0">
+                  <FormatIcon :format="item.format" size="xs" />
+                  <span class="text-[10px] font-semibold leading-none tabular-nums text-muted">
+                    {{ toVnTimeString(item.start_date) || 'Chưa đặt giờ' }}
+                  </span>
+                </div>
+              </div>
+              <div class="mt-1 line-clamp-2 break-words text-[11px] font-semibold leading-snug text-ink">
+                {{ item.name }}
+              </div>
             </div>
 
             <div
@@ -79,24 +104,6 @@
               +{{ extraCount(cell.dateKey) }} giải khác
             </div>
           </template>
-        </div>
-
-        <!-- Bottom-right: Admin-only quick-add button -->
-        <div v-if="isAdmin" class="flex justify-end">
-          <button
-            type="button"
-            class="inline-flex h-5 w-5 items-center justify-center rounded border border-accent/40 bg-surface/90 text-accent shadow-sm transition-opacity duration-150 hover:bg-accent hover:text-white focus:opacity-100 dark:hover:text-zinc-950"
-            :class="
-              cell.dateKey === selectedDateKey
-                ? 'opacity-100'
-                : 'opacity-0 group-hover:opacity-100'
-            "
-            :aria-label="`Thêm giải vào ngày ${cell.dateKey}`"
-            title="Lên lịch giải mới vào ngày này"
-            @click.stop="emit('add-on-date', cell.dateKey)"
-          >
-            <Plus class="h-3 w-3" />
-          </button>
         </div>
       </div>
     </div>
@@ -111,7 +118,10 @@ import {
   toVnTimeString,
   type CalendarDayCell,
 } from '~/utils/calendar';
-import { normalizeTier } from '~/utils/format';
+import {
+  formatLabel,
+  normalizeTier,
+} from '~/utils/format';
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
@@ -173,14 +183,14 @@ function formatChipLabel(tournament: Tournament): string {
 function tierChipClass(tier?: string | null): string {
   switch (normalizeTier(tier)) {
     case 'monthly':
-      return 'border-purple-500/35 bg-purple-500/15 text-purple-700 dark:text-purple-300';
+      return 'border-l-purple-500';
     case 'major':
-      return 'border-yellow-500/40 bg-yellow-500/15 text-yellow-700 dark:text-yellow-300';
+      return 'border-l-yellow-500';
     case 'fun':
-      return 'border-orange-500/35 bg-orange-500/15 text-orange-700 dark:text-orange-300';
+      return 'border-l-orange-500';
     case 'weekly':
     default:
-      return 'border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300';
+      return 'border-l-accent';
   }
 }
 

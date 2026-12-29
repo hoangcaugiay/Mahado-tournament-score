@@ -35,16 +35,39 @@
 
         <div>
           <label class="mahado-label" for="password">Mật khẩu</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            required
-            autocomplete="current-password"
-            placeholder="••••••••"
-            class="mahado-input"
-          />
+          <div class="relative">
+            <input
+              id="password"
+              v-model="password"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="mahado-input pr-10"
+            />
+            <button
+              type="button"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted transition-colors hover:text-ink"
+              :aria-label="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+              :title="showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+              @click="showPassword = !showPassword"
+            >
+              <EyeOff v-if="showPassword" class="h-4 w-4" />
+              <Eye v-else class="h-4 w-4" />
+            </button>
+          </div>
         </div>
+
+        <label class="flex cursor-pointer items-center justify-between gap-2 select-none text-xs text-ink-soft">
+          <span class="inline-flex items-center gap-2">
+            <input
+              v-model="rememberMe"
+              type="checkbox"
+              class="h-4 w-4 rounded border-line accent-sky-500"
+            />
+            <span>Ghi nhớ đăng nhập (30 ngày)</span>
+          </span>
+        </label>
 
         <button
           type="submit"
@@ -64,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertCircle } from 'lucide-vue-next';
+import { AlertCircle, Eye, EyeOff } from 'lucide-vue-next';
 import { useAuthStore } from '~/stores/auth';
 import { extractApiError } from '~/composables/useApi';
 
@@ -87,14 +110,26 @@ const route = useRoute();
 
 const identifier = ref('');
 const password = ref('');
+const showPassword = ref(false);
+const rememberMe = ref(true);
 const submitting = ref(false);
 const errorMsg = ref('');
+
+onMounted(() => {
+  rememberMe.value = auth.rememberMe;
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem('mahado_login_identifier');
+    if (saved) {
+      identifier.value = saved;
+    }
+  }
+});
 
 async function handleLogin() {
   submitting.value = true;
   errorMsg.value = '';
   try {
-    await auth.login(identifier.value.trim(), password.value);
+    await auth.login(identifier.value.trim(), password.value, rememberMe.value);
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin';
     await navigateTo(redirect);
   } catch (err) {

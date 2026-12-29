@@ -24,17 +24,20 @@
 
 <script setup lang="ts">
 import { useSeasonsStore } from '~/stores/seasons';
+import { useFormatsStore } from '~/stores/formats';
 import { useTournamentDataStore } from '~/stores/tournamentData';
 import { tierToGroupKey } from '~/utils/format';
 
 const route = useRoute();
 const seasonsStore = useSeasonsStore();
+const formatsStore = useFormatsStore();
 const dataStore = useTournamentDataStore();
 
 const isSplitPage = computed(
   () =>
     route.path === '/' ||
     route.path === '/calendar' ||
+    route.path === '/leaderboard' ||
     route.path.startsWith('/tournaments')
 );
 
@@ -95,7 +98,7 @@ function handleVisibilityChange() {
 
 onMounted(async () => {
   try {
-    await seasonsStore.fetchSeasons();
+    await Promise.all([seasonsStore.fetchSeasons(), formatsStore.fetchFormats()]);
   } catch {
     // Pages handle and surface API errors if backend is unreachable
   }

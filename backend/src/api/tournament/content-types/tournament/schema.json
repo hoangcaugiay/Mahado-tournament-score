@@ -41,6 +41,11 @@
       "enum": ["weekly", "monthly", "major", "fun"],
       "default": "weekly"
     },
+    "format": {
+      "type": "string",
+      "default": "edison",
+      "required": true
+    },
     "total_rounds": {
       "type": "integer",
       "default": 0,

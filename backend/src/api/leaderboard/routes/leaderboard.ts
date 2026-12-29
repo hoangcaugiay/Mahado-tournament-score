@@ -10,6 +10,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/leaderboard/import',
+      handler: 'api::leaderboard.leaderboard.importLeaderboard',
+      config: {
+        policies: [],
+        middlewares: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/sync-version',
       handler: 'api::leaderboard.leaderboard.syncVersion',

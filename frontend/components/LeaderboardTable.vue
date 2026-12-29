@@ -14,13 +14,34 @@
         />
       </div>
 
-      <div class="text-xs font-medium tabular-nums text-muted">
-        <template v-if="searchQuery.trim()">
-          Hiển thị <strong class="text-ink">{{ filteredEntries.length }}</strong> / {{ entries.length }} người chơi
-        </template>
-        <template v-else>
-          <strong class="text-ink">{{ entries.length }}</strong> người chơi
-        </template>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex items-center rounded-lg border border-line bg-surface p-0.5 text-xs">
+          <button
+            type="button"
+            class="rounded-md px-2.5 py-1 font-semibold transition-colors"
+            :class="sortBy === 'points' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-ink'"
+            @click="sortBy = 'points'"
+          >
+            Điểm
+          </button>
+          <button
+            type="button"
+            class="rounded-md px-2.5 py-1 font-semibold transition-colors"
+            :class="sortBy === 'wins' ? 'bg-accent/15 text-accent' : 'text-muted hover:text-ink'"
+            @click="sortBy = 'wins'"
+          >
+            Số trận thắng
+          </button>
+        </div>
+
+        <div class="text-xs font-medium tabular-nums text-muted">
+          <template v-if="searchQuery.trim()">
+            Hiển thị <strong class="text-ink">{{ filteredEntries.length }}</strong> / {{ entries.length }} người chơi
+          </template>
+          <template v-else>
+            <strong class="text-ink">{{ entries.length }}</strong> người chơi
+          </template>
+        </div>
       </div>
     </div>
 
@@ -74,7 +95,7 @@
               <td class="py-3.5 pr-4">
                 <NuxtLink
                   :to="`/players/${entry.player.documentId}`"
-                  class="block max-w-[160px] truncate font-semibold text-ink transition-colors hover:text-accent sm:max-w-none"
+                  class="block max-w-[180px] truncate font-semibold text-ink transition-colors hover:text-accent sm:max-w-none"
                   @click.stop
                 >
                   <span>{{ entry.player.name }}</span>
@@ -85,6 +106,24 @@
                     / {{ getDistinctNickname(entry.player.name, entry.player.nickname) }}
                   </span>
                 </NuxtLink>
+                <div
+                  v-if="formatMode === 'all' && entry.byFormat"
+                  class="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] tabular-nums text-muted"
+                >
+                  <template v-for="(fmtKey, fIdx) in visibleFormatKeys(entry)" :key="fmtKey">
+                    <span v-if="fIdx > 0" class="text-muted/50">·</span>
+                    <span
+                      class="inline-flex items-center gap-1"
+                      :title="formatsStore.getFormatDisplayName(fmtKey)"
+                    >
+                      <FormatIcon :format="fmtKey" size="xs" />
+                      <span>{{ formatScoreFixed(entry.byFormat[fmtKey]?.points ?? 0) }}</span>
+                      <span class="text-muted/80">
+                        ({{ entry.byFormat[fmtKey]?.wins ?? 0 }}-{{ entry.byFormat[fmtKey]?.draws ?? 0 }}-{{ entry.byFormat[fmtKey]?.losses ?? 0 }})
+                      </span>
+                    </span>
+                  </template>
+                </div>
               </td>
 
               <td class="hidden py-3.5 px-3 text-center tabular-nums text-ink-soft sm:table-cell">
@@ -119,11 +158,17 @@
                     v-for="(t, tIdx) in entry.tournaments"
                     :key="t.tournament_document_id"
                     :to="`/tournaments/${t.tournament_document_id}`"
-                    class="rounded-full border border-line bg-base px-2.5 py-0.5 text-xs tabular-nums text-ink-soft transition-colors hover:border-accent hover:text-ink"
-                    :title="`${t.tournament_name}: ${formatPoints(t.base_points)} điểm${t.bonus_points > 0 ? ` + ${formatPoints(t.bonus_points)} bonus` : ''}`"
+                    class="inline-flex items-center gap-1 rounded-full border border-line bg-base px-2.5 py-0.5 text-xs tabular-nums text-ink-soft transition-colors hover:border-accent hover:text-ink"
+                    :title="`${t.tournament_name} (${formatLabel(t.tournament_format)}): ${formatPoints(t.base_points)} điểm${t.bonus_points > 0 ? ` + ${formatPoints(t.bonus_points)} bonus` : ''}`"
                     @click.stop
                   >
-                    G{{ tIdx + 1 }}: <span class="font-semibold text-accent">{{ formatPoints(t.points) }}</span>
+                    <FormatIcon
+                      v-if="formatMode === 'all'"
+                      :format="t.tournament_format"
+                      size="xs"
+                    />
+                    <span>G{{ tIdx + 1 }}:</span>
+                    <span class="font-semibold text-accent">{{ formatPoints(t.points) }}</span>
                   </NuxtLink>
                 </div>
               </td>
@@ -152,15 +197,44 @@
 
 <script setup lang="ts">
 import { Search } from 'lucide-vue-next';
-import type { LeaderboardEntry } from '~/types';
-import { formatPoints, formatScoreFixed, getDistinctNickname } from '~/utils/format';
+import type { LeaderboardEntry, TournamentFormatFilter } from '~/types';
+import { useFormatsStore } from '~/stores/formats';
+import {
+  formatLabel,
+  formatPoints,
+  formatScoreFixed,
+  getDistinctNickname,
+} from '~/utils/format';
 
-const props = defineProps<{
-  entries: LeaderboardEntry[];
-  loading?: boolean;
-}>();
+const formatsStore = useFormatsStore();
+
+function visibleFormatKeys(entry: LeaderboardEntry): string[] {
+  const keys = new Set<string>();
+  for (const f of formatsStore.activeFormats) {
+    keys.add(f.slug);
+  }
+  if (entry.byFormat) {
+    for (const [k, st] of Object.entries(entry.byFormat)) {
+      if ((st?.tournaments_count ?? 0) > 0) keys.add(k);
+    }
+  }
+  return Array.from(keys);
+}
+
+const props = withDefaults(
+  defineProps<{
+    entries: LeaderboardEntry[];
+    loading?: boolean;
+    formatMode?: TournamentFormatFilter;
+  }>(),
+  {
+    loading: false,
+    formatMode: 'all',
+  }
+);
 
 const searchQuery = ref('');
+const sortBy = ref<'points' | 'wins'>('points');
 
 function goToPlayer(documentId: string, event?: MouseEvent) {
   if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
@@ -171,13 +245,23 @@ function goToPlayer(documentId: string, event?: MouseEvent) {
 
 const filteredEntries = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
-  if (!q) return props.entries;
-  return props.entries.filter(
-    (e) =>
-      e.player.name.toLowerCase().includes(q) ||
-      (e.player.nickname || '').toLowerCase().includes(q) ||
-      (e.player.challonge_username || '').toLowerCase().includes(q)
-  );
+  const base = !q
+    ? [...props.entries]
+    : props.entries.filter(
+        (e) =>
+          e.player.name.toLowerCase().includes(q) ||
+          (e.player.nickname || '').toLowerCase().includes(q) ||
+          (e.player.challonge_username || '').toLowerCase().includes(q)
+      );
+
+  if (sortBy.value === 'wins') {
+    base.sort((a, b) => {
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      if (b.total_points !== a.total_points) return b.total_points - a.total_points;
+      return b.win_rate - a.win_rate;
+    });
+  }
+  return base;
 });
 
 function rankClass(rank: number) {

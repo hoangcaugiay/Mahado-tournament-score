@@ -18,20 +18,20 @@ describe('SPEC §4: R1 Header (Navbar.vue) & Sidebar (SidebarNav.vue) & Layout c
 
     assert.match(
       navbar,
-      /hasSidebar\s*=\s*computed\([\s\S]*route\.path\s*===\s*'\/'[\s\S]*route\.path\s*===\s*'\/calendar'[\s\S]*route\.path\.startsWith\('\/tournaments'\)/
+      /hasSidebar\s*=\s*computed\([\s\S]*route\.path\s*===\s*'\/calendar'[\s\S]*route\.path\s*===\s*'\/leaderboard'[\s\S]*route\.path\.startsWith\('\/tournaments'\)/
     );
 
     const calendarIdx = navbar.indexOf("to: '/calendar'");
-    const leaderboardIdx = navbar.indexOf("to: '/'");
+    const leaderboardIdx = navbar.indexOf("to: '/leaderboard'");
     const tournamentsIdx = navbar.indexOf("to: '/tournaments'");
     assert.ok(calendarIdx > -1 && leaderboardIdx > -1 && tournamentsIdx > -1);
     assert.ok(
       calendarIdx < leaderboardIdx && leaderboardIdx < tournamentsIdx,
-      'navTabs must order /calendar -> / -> /tournaments'
+      'navTabs must order /calendar -> /leaderboard -> /tournaments'
     );
 
     assert.match(navbar, /to:\s*'\/calendar'[\s\S]*label:\s*'Lịch giải đấu'[\s\S]*icon:\s*CalendarDays/);
-    assert.match(navbar, /to:\s*'\/'[\s\S]*label:\s*'Bảng xếp hạng'[\s\S]*icon:\s*BarChart3/);
+    assert.match(navbar, /to:\s*'\/leaderboard'[\s\S]*label:\s*'Bảng xếp hạng'[\s\S]*icon:\s*BarChart3/);
     assert.match(navbar, /to:\s*'\/tournaments'[\s\S]*label:\s*'Tất cả giải đấu'[\s\S]*icon:\s*List/);
 
     assert.match(navbar, /rounded-lg border[\s\S]*border-accent\/40 bg-accent\/15 font-semibold text-accent/);
@@ -55,7 +55,7 @@ describe('SPEC §4: R1 Header (Navbar.vue) & Sidebar (SidebarNav.vue) & Layout c
     );
     assert.match(
       sidebar,
-      /index:\s*'02'[\s\S]*label:\s*'Bảng xếp hạng mùa'[\s\S]*to:\s*'\/'[\s\S]*matchPath:\s*'\/'/
+      /index:\s*'02'[\s\S]*label:\s*'Bảng xếp hạng mùa'[\s\S]*to:\s*'\/leaderboard'[\s\S]*matchPath:\s*'\/leaderboard'/
     );
 
     assert.deepEqual(
@@ -83,8 +83,12 @@ describe('SPEC §4: R1 Header (Navbar.vue) & Sidebar (SidebarNav.vue) & Layout c
 
   it('layouts/default.vue and stores/tournamentData.ts integrate /calendar split layout and SWR sync', () => {
     const layout = readFrontend('layouts/default.vue');
-    assert.match(layout, /isSplitPage[\s\S]*route\.path === '\/calendar'/);
+    assert.match(layout, /isSplitPage[\s\S]*route\.path === '\/calendar'[\s\S]*route\.path === '\/leaderboard'/);
     assert.match(layout, /allowAllSeasons[\s\S]*route\.path === '\/calendar'/);
+
+    const indexPage = readFrontend('pages/index.vue');
+    assert.match(indexPage, /navigateTo\('\/calendar',\s*\{\s*replace:\s*true\s*\}\)/);
+    assert.equal(fs.existsSync(path.join(frontendRoot, 'pages/leaderboard.vue')), true);
 
     const store = readFrontend('stores/tournamentData.ts');
     assert.match(store, /'leaderboard'\s*\|\s*'tournaments'\s*\|\s*'tournament-detail'\s*\|\s*'player'\s*\|\s*'calendar'\s*\|\s*'other'/);
@@ -166,7 +170,7 @@ describe('SPEC §1 & §5: R5 RBAC gating (auth.isAdmin / isAdmin)', () => {
     assert.match(toolbar, /<div v-if="isAdmin"[\s\S]*<span>Thêm giải mới<\/span>/);
 
     // CalendarGrid quick-add "+"
-    assert.match(grid, /<div v-if="isAdmin"[\s\S]*@click\.stop="emit\('add-on-date', cell\.dateKey\)"/);
+    assert.match(grid, /<(?:div|button)\s+v-if="isAdmin"[\s\S]*@click\.stop="emit\('add-on-date', cell\.dateKey\)"/);
 
     // CalendarDayPanel Edit/Delete buttons + bottom "+ Lên lịch giải mới vào"
     assert.match(
@@ -229,5 +233,44 @@ describe('SPEC §2 & §3: R5 Timezone utilities & Strapi v5 documentId contracts
     assert.match(page, /api\.updateTournament\(editingTournament\.value\.documentId,\s*updatePayload\)/);
     assert.match(page, /api\.deleteTournament\(target\.documentId\)/);
     assert.match(panel, /:to="`\/tournaments\/\$\{item\.documentId\}`"/);
+  });
+});
+
+describe('Season auto-jump calendar view integration contracts (pages/calendar.vue)', () => {
+  it('uses resolveSeasonCalendarView and looks up season explicitly via seasonsStore.selectedSeasonId (never seasonsStore.selectedSeason)', () => {
+    const page = readFrontend('pages/calendar.vue');
+
+    assert.match(page, /import\s*\{[\s\S]*resolveSeasonCalendarView[\s\S]*\}\s*from\s*'~\/utils\/calendar'/);
+    assert.match(page, /resolveSeasonCalendarView\s*\(\s*selectedSeasonObj\.value\s*\)/);
+
+    assert.match(page, /if\s*\(\s*!seasonsStore\.selectedSeasonId\s*\)\s*return\s+null;/);
+    assert.match(
+      page,
+      /seasonsStore\.seasons\.find\(\s*\(?s\)?\s*=>\s*s\.documentId\s*===\s*seasonsStore\.selectedSeasonId\s*\)/
+    );
+    assert.doesNotMatch(page, /\bseasonsStore\.selectedSeason\b/);
+  });
+
+  it('watches [seasonsStore.loaded, seasonsStore.selectedSeasonId] with { immediate: true } and tracks manual navigation', () => {
+    const page = readFrontend('pages/calendar.vue');
+
+    assert.match(
+      page,
+      /watch\(\s*\(\)\s*=>\s*\[\s*seasonsStore\.loaded\s*,\s*seasonsStore\.selectedSeasonId\s*\][\s\S]*?,\s*\{\s*immediate:\s*true\s*\}\s*\)/
+    );
+
+    assert.match(page, /const\s+hasUserNavigated\s*=\s*ref\(false\)/);
+    assert.match(page, /function\s+goToPrevMonth\s*\(\s*\)[\s\S]*?(?=\n(?:async\s+)?function\s)/);
+
+    for (const fnSig of [
+      /function\s+goToPrevMonth\s*\(\s*\)([\s\S]*?)(?=\n(?:async\s+)?function\s)/,
+      /function\s+goToNextMonth\s*\(\s*\)([\s\S]*?)(?=\n(?:async\s+)?function\s)/,
+      /function\s+goToToday\s*\(\s*\)([\s\S]*?)(?=\n(?:async\s+)?function\s)/,
+      /function\s+handleSelectDate\s*\(\s*dateKey:\s*string\s*\)([\s\S]*?)(?=\n(?:async\s+)?function\s)/,
+    ]) {
+      const m = page.match(fnSig);
+      assert.ok(m, `expected function matching ${fnSig}`);
+      assert.match(m[1], /hasUserNavigated\.value\s*=\s*true/);
+    }
   });
 });

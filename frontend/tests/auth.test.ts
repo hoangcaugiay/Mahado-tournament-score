@@ -125,11 +125,16 @@ describe('getVisibleAdminTabs', () => {
 });
 
 describe('SPEC §6.4: Frontend auth hydration, tab gating & invite panel contracts', () => {
-  it('stores/auth.ts hydrates role on login via fetchMe() and clears session if fetchMe() returns null', () => {
+  it('stores/auth.ts hydrates role on login via fetchMe(), supports rememberMe persistence, and clears session if fetchMe() returns null', () => {
     const storeSource = fs.readFileSync(path.join(frontendRoot, 'stores/auth.ts'), 'utf8');
+    const loginSource = fs.readFileSync(path.join(frontendRoot, 'pages/admin/login.vue'), 'utf8');
     assert.match(storeSource, /isTournamentAdmin\(userCookie\.value\)/);
     assert.match(storeSource, /\/api\/users\/me\?populate=role/);
     assert.match(storeSource, /const me = await fetchMe\(\);[\s\S]*if \(!me\)\s*\{[\s\S]*clearSession\(\);[\s\S]*throw new Error/);
+    assert.match(storeSource, /REMEMBER_MAX_AGE = 60 \* 60 \* 24 \* 30/);
+    assert.match(storeSource, /SAVED_IDENTIFIER_KEY/);
+    assert.match(loginSource, /Ghi nhớ đăng nhập/);
+    assert.match(loginSource, /rememberMe\.value/);
   });
 
   it('plugins/auth.ts and middleware/auth.ts refresh /me when user.role is missing', () => {

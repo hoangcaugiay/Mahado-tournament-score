@@ -4,8 +4,10 @@ import type {
   PlayerHistoryResponse,
   RoundScore,
   Tournament,
+  TournamentFormatFilter,
 } from '~/types';
 import { useSeasonsStore } from '~/stores/seasons';
+import { useFormatsStore } from '~/stores/formats';
 
 const VERSION_CHECK_INTERVAL_MS = 10_000;
 
@@ -23,6 +25,7 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     kind: 'leaderboard' | 'tournaments' | 'tournament-detail' | 'player' | 'calendar' | 'other';
     id?: string;
     seasonId?: string;
+    format?: TournamentFormatFilter;
   }>({ kind: 'other' });
 
   const inflightLeaderboard = new Map<string, Promise<LeaderboardResponse>>();
@@ -43,12 +46,12 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
   const staleDetailKeys = new Set<string>();
   const stalePlayerKeys = new Set<string>();
 
-  function seasonKey(seasonId?: string) {
-    return seasonId || '__default__';
+  function seasonKey(seasonId?: string, format: TournamentFormatFilter = 'all') {
+    return `${seasonId || '__default__'}::${format || 'all'}`;
   }
 
-  function playerKey(id: string, seasonId?: string) {
-    return `${id}:${seasonId || 'all'}`;
+  function playerKey(id: string, seasonId?: string, format: TournamentFormatFilter = 'all') {
+    return `${id}:${seasonId || 'all'}::${format || 'all'}`;
   }
 
   function nextToken(map: Map<string, number>, key: string): number {
@@ -57,8 +60,11 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     return token;
   }
 
-  function getCachedLeaderboard(seasonId?: string): LeaderboardResponse | null {
-    return leaderboardBySeason.value[seasonKey(seasonId)] || null;
+  function getCachedLeaderboard(
+    seasonId?: string,
+    format: TournamentFormatFilter = 'all'
+  ): LeaderboardResponse | null {
+    return leaderboardBySeason.value[seasonKey(seasonId, format)] || null;
   }
 
   function getCachedTournaments(seasonId?: string): Tournament[] | null {
@@ -72,15 +78,20 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     return tournamentDetailById.value[id] || null;
   }
 
-  function getCachedPlayerHistory(id: string, seasonId?: string): PlayerHistoryResponse | null {
-    return playerHistoryById.value[playerKey(id, seasonId)] || null;
+  function getCachedPlayerHistory(
+    id: string,
+    seasonId?: string,
+    format: TournamentFormatFilter = 'all'
+  ): PlayerHistoryResponse | null {
+    return playerHistoryById.value[playerKey(id, seasonId, format)] || null;
   }
 
   async function ensureLeaderboard(
     seasonId?: string,
-    options: { force?: boolean } = {}
+    options: { force?: boolean; format?: TournamentFormatFilter } = {}
   ): Promise<LeaderboardResponse> {
-    const key = seasonKey(seasonId);
+    const fmt: TournamentFormatFilter = options.format || 'all';
+    const key = seasonKey(seasonId, fmt);
     if (!options.force && !staleLeaderboardKeys.has(key) && leaderboardBySeason.value[key]) {
       return leaderboardBySeason.value[key];
     }
@@ -93,7 +104,7 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     const token = nextToken(leaderboardTokens, key);
     const api = useApi();
     const promise = api
-      .getLeaderboard(seasonId || undefined)
+      .getLeaderboard(seasonId || undefined, fmt)
       .then((res) => {
         if (leaderboardTokens.get(key) !== token) {
           return leaderboardBySeason.value[key] || res;
@@ -101,9 +112,9 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
         leaderboardBySeason.value[key] = res;
         staleLeaderboardKeys.delete(key);
         if (!seasonId && res.season?.documentId) {
-          const resolvedId = res.season.documentId;
-          leaderboardBySeason.value[resolvedId] = res;
-          staleLeaderboardKeys.delete(resolvedId);
+          const resolvedKey = seasonKey(res.season.documentId, fmt);
+          leaderboardBySeason.value[resolvedKey] = res;
+          staleLeaderboardKeys.delete(resolvedKey);
         }
         return res;
       })
@@ -191,9 +202,10 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
 
   async function ensurePlayerHistory(
     id: string,
-    options: { force?: boolean; seasonId?: string } = {}
+    options: { force?: boolean; seasonId?: string; format?: TournamentFormatFilter } = {}
   ): Promise<PlayerHistoryResponse> {
-    const key = playerKey(id, options.seasonId);
+    const fmt: TournamentFormatFilter = options.format || 'all';
+    const key = playerKey(id, options.seasonId, fmt);
     if (!options.force && !stalePlayerKeys.has(key) && playerHistoryById.value[key]) {
       return playerHistoryById.value[key];
     }
@@ -206,7 +218,7 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     const token = nextToken(playerTokens, key);
     const api = useApi();
     const promise = api
-      .getPlayerHistory(id, options.seasonId || undefined)
+      .getPlayerHistory(id, options.seasonId || undefined, fmt)
       .then((res) => {
         if (playerTokens.get(key) !== token) {
           return playerHistoryById.value[key] || res;
@@ -270,6 +282,7 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     // Database changed -> mark cached entries stale while keeping them visible (SWR)
     lastSyncVersion.value = res.version;
     const seasonsStore = useSeasonsStore();
+    const formatsStore = useFormatsStore();
     const ctx = activeRouteContext.value;
 
     const activeSeasonId = ctx.seasonId ?? seasonsStore.selectedSeasonId;
@@ -279,10 +292,15 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
     for (const k of Object.keys(playerHistoryById.value)) stalePlayerKeys.add(k);
 
     try {
-      await seasonsStore.fetchSeasons(true);
+      await Promise.all([seasonsStore.fetchSeasons(true), formatsStore.fetchFormats(true)]);
       const tasks: Promise<unknown>[] = [];
       if (ctx.kind === 'leaderboard') {
-        tasks.push(ensureLeaderboard(activeSeasonId || undefined, { force: true }));
+        tasks.push(
+          ensureLeaderboard(activeSeasonId || undefined, {
+            force: true,
+            format: ctx.format || 'all',
+          })
+        );
       } else if (ctx.kind === 'tournaments') {
         tasks.push(ensureTournaments(activeSeasonId || undefined, { force: true }));
       } else if (ctx.kind === 'calendar') {
@@ -290,7 +308,13 @@ export const useTournamentDataStore = defineStore('tournamentData', () => {
       } else if (ctx.kind === 'tournament-detail' && ctx.id) {
         tasks.push(ensureTournamentDetail(ctx.id, { force: true }));
       } else if (ctx.kind === 'player' && ctx.id) {
-        tasks.push(ensurePlayerHistory(ctx.id, { force: true, seasonId: ctx.seasonId }));
+        tasks.push(
+          ensurePlayerHistory(ctx.id, {
+            force: true,
+            seasonId: ctx.seasonId,
+            format: ctx.format || 'all',
+          })
+        );
       }
       await Promise.all(tasks);
     } catch {

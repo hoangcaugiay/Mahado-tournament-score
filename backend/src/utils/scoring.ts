@@ -1,3 +1,17 @@
+export type TournamentFormat = string;
+export type FormatFilter = string;
+
+export function normalizeTournamentFormat(raw?: unknown): TournamentFormat {
+  const normalized = String(raw || '').trim().toLowerCase();
+  return normalized || 'edison';
+}
+
+export function normalizeFormatFilter(raw?: unknown): FormatFilter {
+  const normalized = String(raw || '').trim().toLowerCase();
+  if (!normalized || normalized === 'all') return 'all';
+  return normalized;
+}
+
 export interface ScoringRule {
   win: number;
   draw: number;
@@ -108,6 +122,7 @@ export interface TournamentBreakdown {
   tournament_slug: string;
   tournament_status: string;
   tournament_tier: string;
+  tournament_format: TournamentFormat;
   start_date: string;
   base_points: number;
   bonus_points: number;
@@ -117,6 +132,18 @@ export interface TournamentBreakdown {
   losses: number;
   byes: number;
   placement: number | null;
+}
+
+export interface FormatBreakdownStats {
+  points: number;
+  base_points: number;
+  bonus_points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  byes: number;
+  win_rate: number;
+  tournaments_count: number;
 }
 
 export interface LeaderboardEntry {
@@ -132,6 +159,21 @@ export interface LeaderboardEntry {
   byes: number;
   win_rate: number;
   tournaments: TournamentBreakdown[];
+  byFormat: Record<string, FormatBreakdownStats>;
+}
+
+export function createEmptyFormatBreakdown(): FormatBreakdownStats {
+  return {
+    points: 0,
+    base_points: 0,
+    bonus_points: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+    byes: 0,
+    win_rate: 0,
+    tournaments_count: 0,
+  };
 }
 
 export function formatPlayerSummary(player: any): PlayerSummary {
@@ -147,11 +189,17 @@ export function formatPlayerSummary(player: any): PlayerSummary {
 
 export function computeSeasonLeaderboard(
   tournaments: any[],
-  scores: any[]
+  scores: any[],
+  knownFormats: string[] = ['edison', 'hat']
 ): LeaderboardEntry[] {
   const tournamentByDocId = new Map<string, any>();
+  const allFormatKeys = new Set<string>(['edison', 'hat']);
+  for (const fk of knownFormats) {
+    allFormatKeys.add(normalizeTournamentFormat(fk));
+  }
   for (const t of tournaments) {
     tournamentByDocId.set(t.documentId, t);
+    allFormatKeys.add(normalizeTournamentFormat(t.format));
   }
 
   // Group scores by tournament -> player to compute tournament standings & top 4/8 bonus
@@ -198,7 +246,10 @@ export function computeSeasonLeaderboard(
     else stats.losses += 1;
   }
 
-  const aggregated = new Map<string, Omit<LeaderboardEntry, 'rank' | 'win_rate'>>();
+  const aggregated = new Map<
+    string,
+    Omit<LeaderboardEntry, 'rank' | 'win_rate'>
+  >();
 
   for (const [tDocId, playerMap] of tournamentPlayerStats.entries()) {
     const tournament = tournamentByDocId.get(tDocId)!;
@@ -227,8 +278,13 @@ export function computeSeasonLeaderboard(
       const baseRounded = roundNumber(stats.base_points);
       const bonusRounded = roundNumber(bonus);
       const totalTournamentPoints = roundNumber(baseRounded + bonusRounded);
+      const fmt = normalizeTournamentFormat(tournament.format);
 
       if (!aggregated.has(pDocId)) {
+        const initialByFormat: Record<string, FormatBreakdownStats> = {};
+        for (const fk of allFormatKeys) {
+          initialByFormat[fk] = createEmptyFormatBreakdown();
+        }
         aggregated.set(pDocId, {
           player: formatPlayerSummary(stats.player),
           total_points: 0,
@@ -240,10 +296,14 @@ export function computeSeasonLeaderboard(
           losses: 0,
           byes: 0,
           tournaments: [],
+          byFormat: initialByFormat,
         });
       }
 
       const entry = aggregated.get(pDocId)!;
+      if (!entry.byFormat[fmt]) {
+        entry.byFormat[fmt] = createEmptyFormatBreakdown();
+      }
       entry.base_points = roundNumber(entry.base_points + baseRounded);
       entry.bonus_points = roundNumber(entry.bonus_points + bonusRounded);
       entry.total_points = roundNumber(entry.total_points + totalTournamentPoints);
@@ -252,6 +312,17 @@ export function computeSeasonLeaderboard(
       entry.draws += stats.draws;
       entry.losses += stats.losses;
       entry.byes += stats.byes;
+
+      const fmtStats = entry.byFormat[fmt];
+      fmtStats.base_points = roundNumber(fmtStats.base_points + baseRounded);
+      fmtStats.bonus_points = roundNumber(fmtStats.bonus_points + bonusRounded);
+      fmtStats.points = roundNumber(fmtStats.points + totalTournamentPoints);
+      fmtStats.tournaments_count += 1;
+      fmtStats.wins += stats.wins;
+      fmtStats.draws += stats.draws;
+      fmtStats.losses += stats.losses;
+      fmtStats.byes += stats.byes;
+
       entry.tournaments.push({
         tournament_id: tournament.id,
         tournament_document_id: tournament.documentId,
@@ -259,6 +330,7 @@ export function computeSeasonLeaderboard(
         tournament_slug: tournament.slug,
         tournament_status: tournament.status,
         tournament_tier: tournament.tier || 'weekly',
+        tournament_format: fmt,
         start_date: tournament.start_date,
         base_points: baseRounded,
         bonus_points: bonusRounded,
@@ -284,6 +356,11 @@ export function computeSeasonLeaderboard(
   return sorted.map((entry, idx) => {
     const matchesPlayed = entry.wins + entry.draws + entry.losses;
     const winRate = matchesPlayed > 0 ? roundNumber((entry.wins / matchesPlayed) * 100) : 0;
+    for (const fmtKey of Object.keys(entry.byFormat)) {
+      const fs = entry.byFormat[fmtKey];
+      const fmtMatches = fs.wins + fs.draws + fs.losses;
+      fs.win_rate = fmtMatches > 0 ? roundNumber((fs.wins / fmtMatches) * 100) : 0;
+    }
     entry.tournaments.sort((a, b) => {
       const ta = a.start_date ? new Date(a.start_date).getTime() || 0 : 0;
       const tb = b.start_date ? new Date(b.start_date).getTime() || 0 : 0;
@@ -295,4 +372,53 @@ export function computeSeasonLeaderboard(
       win_rate: winRate,
     };
   });
+}
+
+export function computeSeasonLeaderboardForFormat(
+  allTournaments: any[],
+  allScores: any[],
+  formatFilter: FormatFilter,
+  knownFormats: string[] = ['edison', 'hat']
+): {
+  tournaments: any[];
+  scores: any[];
+  leaderboard: LeaderboardEntry[];
+} {
+  const fullLeaderboard = computeSeasonLeaderboard(allTournaments, allScores, knownFormats);
+  if (formatFilter === 'all') {
+    return {
+      tournaments: allTournaments,
+      scores: allScores,
+      leaderboard: fullLeaderboard,
+    };
+  }
+
+  const byFormatByPlayer = new Map<string, LeaderboardEntry['byFormat']>();
+  for (const item of fullLeaderboard) {
+    byFormatByPlayer.set(item.player.documentId, item.byFormat);
+  }
+
+  const filteredTournaments = allTournaments.filter(
+    (t) => normalizeTournamentFormat(t.format) === formatFilter
+  );
+  const allowedDocIds = new Set(filteredTournaments.map((t) => t.documentId));
+  const filteredScores = allScores.filter((s) => {
+    const tDocId = s.tournament?.documentId;
+    return Boolean(tDocId && allowedDocIds.has(tDocId));
+  });
+
+  const filteredLeaderboard = computeSeasonLeaderboard(
+    filteredTournaments,
+    filteredScores,
+    knownFormats
+  ).map((entry) => ({
+    ...entry,
+    byFormat: byFormatByPlayer.get(entry.player.documentId) ?? entry.byFormat,
+  }));
+
+  return {
+    tournaments: filteredTournaments,
+    scores: filteredScores,
+    leaderboard: filteredLeaderboard,
+  };
 }

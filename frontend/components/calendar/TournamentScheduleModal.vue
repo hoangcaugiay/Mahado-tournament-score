@@ -3,14 +3,14 @@
     <Transition name="modal-fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="modalTitleId"
         @click.self="handleClose"
       >
         <div
-          class="modal-panel relative w-full max-w-lg overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl"
+          class="modal-panel relative w-full max-w-lg overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-xl"
         >
           <!-- Header -->
           <div class="flex items-center justify-between border-b border-line px-5 py-4">
@@ -104,6 +104,46 @@
               </div>
             </div>
 
+            <!-- Required Format Selector (Dynamic Formats) -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <span class="mahado-label mb-0">Format giải đấu *</span>
+                <button
+                  type="button"
+                  class="text-xs font-semibold text-accent hover:underline"
+                  :disabled="saving"
+                  @click="formatManagerOpen = true"
+                >
+                  + Thêm / Quản lý format
+                </button>
+              </div>
+              <div
+                class="grid grid-cols-2 gap-2 sm:grid-cols-3"
+                role="radiogroup"
+                aria-label="Chọn format giải đấu"
+              >
+                <button
+                  v-for="fmt in formatsStore.activeFormats"
+                  :key="fmt.slug"
+                  type="button"
+                  role="radio"
+                  :aria-checked="form.format === fmt.slug"
+                  :aria-label="fmt.name"
+                  :title="fmt.name"
+                  :disabled="saving"
+                  class="flex h-11 items-center justify-center rounded-lg border px-3 transition-colors duration-100"
+                  :class="
+                    form.format === fmt.slug
+                      ? formatsStore.getFormatPalette(fmt.slug).activeTabClass
+                      : 'border-line bg-base/60 opacity-70 hover:border-line-strong hover:opacity-100'
+                  "
+                  @click="form.format = fmt.slug"
+                >
+                  <FormatIcon :format="fmt.slug" size="lg" />
+                </button>
+              </div>
+            </div>
+
             <!-- Date & Time (UTC+7) -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -134,13 +174,14 @@
             <!-- Rounds & Status -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label for="schedule-rounds" class="mahado-label">Số round dự kiến</label>
+                <label for="schedule-rounds" class="mahado-label">Số round dự kiến (tùy chọn)</label>
                 <input
                   id="schedule-rounds"
-                  v-model.number="form.total_rounds"
+                  v-model="form.total_rounds"
                   type="number"
                   min="0"
                   step="1"
+                  placeholder="Tùy số người (để trống)"
                   class="mahado-input tabular-nums"
                   :disabled="saving"
                 />
@@ -217,16 +258,23 @@
         </div>
       </div>
     </Transition>
+
+    <FormatManagerModal
+      :open="formatManagerOpen"
+      @close="formatManagerOpen = false"
+      @saved="handleFormatSaved"
+    />
   </Teleport>
 </template>
 
 <script lang="ts">
-import type { ScoringRule, TournamentStatus, TournamentTier } from '~/types';
+import type { ScoringRule, TournamentFormat, TournamentStatus, TournamentTier } from '~/types';
 
 export interface TournamentScheduleSubmitPayload {
   name: string;
   season: string | null;
   tier: TournamentTier;
+  format: TournamentFormat;
   start_date: string;
   status: TournamentStatus;
   total_rounds: number;
@@ -238,7 +286,8 @@ export interface TournamentScheduleSubmitPayload {
 
 <script setup lang="ts">
 import { AlertCircle, Loader2, Save, X } from 'lucide-vue-next';
-import type { Season, Tournament } from '~/types';
+import { useFormatsStore } from '~/stores/formats';
+import type { Season, Tournament, TournamentFormatItem } from '~/types';
 import {
   fromVnDateAndTime,
   getVnTodayDateKey,
@@ -249,8 +298,12 @@ import {
   DEFAULT_SCORING_RULE,
   extractChallongeSlug,
   normalizeTier,
+  normalizeTournamentFormat,
   TOURNAMENT_TIERS,
 } from '~/utils/format';
+
+const formatsStore = useFormatsStore();
+const formatManagerOpen = ref(false);
 
 const props = defineProps<{
   open: boolean;
@@ -273,18 +326,20 @@ const form = reactive<{
   name: string;
   season: string;
   tier: TournamentTier;
+  format: TournamentFormat;
   dateKey: string;
   timeStr: string;
-  total_rounds: number;
+  total_rounds: number | string;
   status: TournamentStatus;
   challonge_url: string;
 }>({
   name: '',
   season: '',
   tier: 'weekly',
+  format: 'edison',
   dateKey: '',
   timeStr: '20:00',
-  total_rounds: 4,
+  total_rounds: '',
   status: 'upcoming',
   challonge_url: '',
 });
@@ -325,18 +380,21 @@ function resetForm() {
     form.name = t.name || '';
     form.season = t.season?.documentId || resolveDefaultSeasonId();
     form.tier = normalizeTier(t.tier);
+    form.format = normalizeTournamentFormat(t.format);
     form.dateKey = toVnDateKey(t.start_date) || fallbackDate;
     form.timeStr = toVnTimeString(t.start_date) || '20:00';
-    form.total_rounds = Math.max(0, Math.floor(Number(t.total_rounds) || 0));
+    const existingRounds = Math.max(0, Math.floor(Number(t.total_rounds) || 0));
+    form.total_rounds = existingRounds > 0 ? existingRounds : '';
     form.status = t.status || 'upcoming';
     form.challonge_url = t.challonge_url || '';
   } else {
     form.name = '';
     form.season = resolveDefaultSeasonId();
     form.tier = 'weekly';
+    form.format = 'edison';
     form.dateKey = fallbackDate;
     form.timeStr = '20:00';
-    form.total_rounds = 4;
+    form.total_rounds = '';
     form.status = 'upcoming';
     form.challonge_url = '';
   }
@@ -382,6 +440,12 @@ onBeforeUnmount(() => {
   }
 });
 
+function handleFormatSaved(item: TournamentFormatItem) {
+  if (item?.slug) {
+    form.format = item.slug;
+  }
+}
+
 function handleSubmit() {
   localError.value = '';
   const trimmedName = form.name.trim();
@@ -396,7 +460,8 @@ function handleSubmit() {
     return;
   }
 
-  const normalizedRounds = Math.max(0, Math.floor(Number(form.total_rounds) || 0));
+  const rawRounds = form.total_rounds === '' || form.total_rounds == null ? 0 : Number(form.total_rounds);
+  const normalizedRounds = Number.isFinite(rawRounds) ? Math.max(0, Math.floor(rawRounds)) : 0;
   const trimmedChallongeUrl = form.challonge_url.trim();
   const challongeUrl = trimmedChallongeUrl ? trimmedChallongeUrl : null;
   const challongeSlug = challongeUrl ? extractChallongeSlug(challongeUrl) || null : null;
@@ -405,6 +470,7 @@ function handleSubmit() {
     name: trimmedName,
     season: form.season || null,
     tier: form.tier,
+    format: form.format,
     start_date: startDateIso,
     status: form.status,
     total_rounds: normalizedRounds,
